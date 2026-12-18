@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rep Log">
+<meta name="theme-color" content="#0f1013">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Rep Log</title>
+<style>
+:root{--bg:#0f1013;--sf:#1a1c21;--sf2:#25282f;--line:#30333b;--ink:#eef0f3;--mut:#8f949e;--acc:#ff8a3d;--accd:#5a3318;--ok:#3ecf8e;--okd:#173d2d;--bad:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom));overscroll-behavior-y:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:rgba(15,16,19,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;font-weight:800;letter-spacing:.02em}
+header .sub{font-size:13px;color:var(--mut);margin-top:2px}
+main{padding:14px 14px 24px;max-width:560px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(20,21,25,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 7px;font-size:11px;color:var(--mut)}
+nav button.on{color:var(--acc)}
+nav svg{width:24px;height:24px}
+.card{background:var(--sf);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:700}
+.mut{color:var(--mut)}
+.small{font-size:13px}
+.btn{display:block;width:100%;height:56px;border-radius:14px;background:var(--acc);color:#1a0d03;font-weight:800;font-size:18px;margin:12px 0}
+.btn.ghost{background:var(--sf2);color:var(--ink);font-weight:700;font-size:16px;height:50px}
+.btn.big{height:84px;font-size:22px}
+.hbtn{background:var(--acc);color:#1a0d03;font-weight:800;border-radius:10px;padding:9px 16px;font-size:15px}
+.link{display:block;margin:18px auto 0;color:var(--mut);font-size:14px;padding:8px}
+.danger{color:var(--bad)}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:var(--mut);background:var(--sf2);border-radius:6px;padding:2px 6px;vertical-align:middle;margin-left:4px}
+.ex .exh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.exn{font-size:18px;font-weight:800}
+.icon{width:36px;height:36px;border-radius:10px;color:var(--mut);font-size:16px;flex:none}
+.prev{font-size:13px;color:var(--mut);margin:4px 0 10px}
+.row{display:grid;grid-template-columns:22px 1fr 26px 1fr 26px 54px;align-items:center;gap:6px;padding:5px 6px;margin:0 -6px;border-radius:12px}
+.row.done{background:var(--okd)}
+.sn{color:var(--mut);font-weight:700;text-align:center;font-size:14px}
+.num{width:100%;height:50px;border-radius:11px;border:1px solid var(--line);background:var(--bg);text-align:center;font-size:21px;font-weight:700;padding:0 4px;-webkit-appearance:none;appearance:none}
+.num:focus{outline:2px solid var(--acc);border-color:transparent}
+.num::placeholder{color:#555a64;font-weight:500;font-size:16px}
+.row.done .num{background:transparent;border-color:transparent;color:var(--ok)}
+.u{font-size:13px;color:var(--mut)}
+.chk{height:50px;border-radius:12px;background:var(--sf2);font-size:22px;font-weight:900;color:#5d626c}
+.row.done .chk{background:var(--ok);color:#06210f}
+.exf{display:flex;gap:8px;margin-top:8px}
+.exf button{flex:1;height:40px;border-radius:10px;background:var(--sf2);font-size:14px;font-weight:700;color:var(--mut)}
+.exnote{width:100%;margin-top:8px;border:0;border-bottom:1px dashed var(--line);background:transparent;padding:6px 2px;font-size:14px;color:var(--mut)}
+.exnote:focus{outline:none;color:var(--ink)}
+#sheetBg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--sf);border-radius:20px 20px 0 0;max-height:88vh;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;-webkit-overflow-scrolling:touch}
+.sh-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:18px}
+.search{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-size:17px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 6px;scrollbar-width:none}
+.chip{flex:none;padding:7px 13px;border-radius:999px;background:var(--sf2);font-size:14px;font-weight:700;color:var(--mut)}
+.chip.on{background:var(--acc);color:#1a0d03}
+.grp{font-size:12px;font-weight:800;color:var(--mut);margin:14px 2px 4px;letter-spacing:.05em}
+.pi{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:13px 4px;border-bottom:1px solid var(--line);font-size:16px}
+.pi small{color:var(--mut);font-size:12px;flex:none}
+.pi.in{opacity:.55}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);background:var(--ink);color:var(--bg);font-weight:800;padding:12px 18px;border-radius:14px;z-index:30;opacity:0;transition:.25s;pointer-events:none;width:max-content;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tiles div{background:var(--sf2);border-radius:12px;padding:10px 8px;text-align:center}
+.tiles b{display:block;font-size:22px;font-weight:800}
+.tiles span{font-size:12px;color:var(--mut)}
+.pb{display:grid;grid-template-columns:38px 1fr 64px;align-items:center;gap:8px;margin:9px 0}
+.pl{font-weight:700;font-size:14px}
+.track{position:relative;height:14px;background:var(--sf2);border-radius:4px}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:4px}
+.fill.ok{background:var(--ok)}
+.goal{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.5}
+.pv{text-align:right;font-weight:800;font-size:15px}
+.pv small{font-weight:500;color:var(--mut);font-size:12px}
+.lw{display:block;font-size:11px;color:var(--mut);font-weight:500}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .w{font-size:11px;color:var(--mut);padding:4px 0}
+.cal .d{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;font-size:14px;position:relative}
+.cal .d.has{background:var(--accd);color:#ffd2b0;font-weight:800}
+.cal .d.today{outline:2px solid var(--mut)}
+.calh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.calh b{font-size:17px}
+.wl{display:block;width:100%;text-align:left;background:var(--sf);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.wl .t{display:flex;justify-content:space-between;font-weight:800}
+.wl .s{font-size:13px;color:var(--mut);margin-top:4px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.bar button{padding:8px 4px;font-weight:700}
+.chart{position:relative}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.tip{position:absolute;top:0;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;padding:5px 8px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
+.tip.show{opacity:1}
+.sel{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:17px;margin-bottom:10px}
+.kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;gap:10px}
+.kv:last-child{border-bottom:0}
+.kv span:last-child{text-align:right;font-weight:700}
+.field{display:block;margin:10px 0}
+.field span{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
+.prs{list-style:none;padding:0;margin:10px 0 0}
+.prs li{background:var(--accd);color:#ffd9bf;border-radius:10px;padding:10px 12px;margin-bottom:6px;font-weight:700}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.hero{text-align:center;padding:26px 0 6px}
+.hero .d{font-size:15px;color:var(--mut)}
+.hint{background:var(--sf2);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hint button{color:var(--acc);font-weight:800;flex:none}
+</style>
+</head>
+<body>
+<header><div><h1 id="ttl">Rep Log</h1><div class="sub" id="sub"></div></div><div id="hr"></div></header>
+<main id="view"></main>
+<nav>
+  <button data-act="tab" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>記録</button>
+  <button data-act="tab" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>履歴</button>
+  <button data-act="tab" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>分析</button>
+  <button data-act="tab" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>設定</button>
+</nav>
+<div id="toast"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<script>
+'use strict';
+// ---------- 種目 ----------
+const PARTS=['胸','背中','肩','腕','脚','腹'];
+// [id, 名前, 部位, 種類(w=重量 bw=自重 t=時間), 読み]
+const PRESET=[
+ ['bench','ベンチプレス','胸'],['incbench','インクラインベンチプレス','胸'],['dbpress','ダンベルプレス','胸'],
+ ['incdb','インクラインダンベルプレス','胸'],['dbfly','ダンベルフライ','胸'],['chestpress','チェストプレス（マシン）','胸'],
+ ['pecfly','ペックフライ（マシン）','胸'],['cablecross','ケーブルクロスオーバー','胸'],['dips','ディップス','胸','bw'],['pushup','腕立て伏せ','胸','bw','うでたてふせ'],
+ ['deadlift','デッドリフト','背中'],['bentrow','ベントオーバーロウ','背中'],['chinup','懸垂','背中','bw','けんすい チンニング'],
+ ['latpull','ラットプルダウン','背中'],['seatedrow','シーテッドロウ','背中'],['onehandrow','ワンハンドダンベルロウ','背中'],
+ ['tbarrow','Tバーロウ','背中','w','てぃーばーろう'],['backext','バックエクステンション','背中','bw'],
+ ['ohp','オーバーヘッドプレス','肩'],['dbshoulder','ダンベルショルダープレス','肩'],['shoulderpress','ショルダープレス（マシン）','肩'],
+ ['sideraise','サイドレイズ','肩'],['cablesideraise','ケーブルサイドレイズ','肩'],['frontraise','フロントレイズ','肩'],['rearraise','リアレイズ','肩'],
+ ['reardelt','リアデルト（マシン）','肩'],['facepull','フェイスプル','肩'],['uprightrow','アップライトロウ','肩'],
+ ['bbcurl','バーベルカール','腕'],['dbcurl','ダンベルカール','腕'],['hammer','ハンマーカール','腕'],['inclinecurl','インクラインダンベルカール','腕'],
+ ['cablecurl','ケーブルカール','腕'],['pushdown','トライセプスプッシュダウン','腕'],['french','フレンチプレス','腕'],
+ ['skull','ライイングトライセプスエクステンション','腕'],['narrowbench','ナローベンチプレス','腕'],
+ ['squat','スクワット','脚'],['frontsquat','フロントスクワット','脚'],['legpress','レッグプレス','脚'],['rdl','ルーマニアンデッドリフト','脚'],
+ ['legext','レッグエクステンション','脚'],['legcurl','レッグカール','脚'],['bulgarian','ブルガリアンスクワット','脚'],
+ ['hipthrust','ヒップスラスト','脚'],['lunge','ランジ','脚'],['calf','カーフレイズ','脚'],['adductor','アダクション（内もも）','脚','w','うちもも'],
+ ['crunch','クランチ','腹','bw'],['abroller','アブローラー','腹','bw'],['legraise','レッグレイズ','腹','bw'],['plank','プランク','腹','t'],
+ ['cablecrunch','ケーブルクランチ','腹'],['abmachine','アブドミナル（マシン）','腹'],
+];
+const EX=PRESET.map(([id,name,part,kind='w',alias=''])=>({id,name,part,kind,alias}));
+
+// ---------- データ ----------
+const KEY='replog.v1';
+function blank(){return{v:1,custom:[],workouts:[],activeId:null,target:10,lastExport:0}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v===1&&Array.isArray(d.workouts))return Object.assign(blank(),d)}catch(e){}return blank()}
+let db=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('保存できませんでした')}}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+
+const st={tab:'today',detail:null,cal:null,anaEx:null,pq:'',pp:'',pickFor:null};
+
+// ---------- 小道具 ----------
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const pYmd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addDays=(s,n)=>{const d=pYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const weekStart=s=>{const d=pYmd(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)};
+const WD='日月火水木金土';
+const md=s=>{const d=pYmd(s);return`${d.getMonth()+1}/${d.getDate()}`};
+const mdw=s=>{const d=pYmd(s);return`${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`};
+const hm=t=>{const d=new Date(t);return`${d.getHours()}:${pad(d.getMinutes())}`};
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('ja-JP');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const kata=s=>String(s).toLowerCase().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+let toastT;function toast(m,ms=2200){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)}
+
+const allEx=()=>EX.concat(db.custom);
+const exOf=id=>allEx().find(e=>e.id===id)||{id,name:'（削除した種目）',part:'',kind:'w',alias:''};
+const sortedW=()=>db.workouts.slice().sort((a,b)=>b.start-a.start);
+const active=()=>db.workouts.find(w=>w.id===db.activeId)||null;
+const curW=()=>st.tab==='today'?active():db.workouts.find(w=>w.id===st.detail);
+const doneSets=it=>it.sets.filter(s=>s.d);
+const metric=e=>e.kind==='w'?'w':'r';
+const unitOf=e=>e.kind==='t'?'秒':e.kind==='bw'?'回':'kg';
+function volOf(it){return exOf(it.ex).kind!=='w'?0:doneSets(it).reduce((a,s)=>a+(+s.w||0)*(+s.r||0),0)}
+function wStats(w){let ex=0,sets=0,vol=0;for(const it of w.items){const n=doneSets(it).length;if(n){ex++;sets+=n;vol+=volOf(it)}}return{ex,sets,vol}}
+function partsOf(w){return[...new Set(w.items.filter(it=>doneSets(it).length).map(it=>exOf(it.ex).part).filter(Boolean))]}
+function setText(e,s){if(e.kind==='t')return`${s.r}秒`;if(e.kind==='bw')return+s.w?`+${fmt(s.w)}kg×${s.r}`:`${s.r}回`;return`${fmt(+s.w||0)}×${s.r}`}
+function prevOf(exId,w){for(const x of sortedW()){if(x===w||x.start>=w.start)continue;const it=x.items.find(i=>i.ex===exId&&doneSets(i).length);if(it)return{date:x.date,sets:doneSets(it)}}return null}
+function bestOf(exId,pred){const e=exOf(exId),k=metric(e);let b=0;for(const w of db.workouts){if(!pred(w))continue;for(const it of w.items)if(it.ex===exId)for(const s of it.sets)if(s.d&&+s[k]>b)b=+s[k]}return b}
+function partSets(from,to){const r={};PARTS.forEach(p=>r[p]=0);for(const w of db.workouts){if(w.date<from||w.date>to)continue;for(const it of w.items){const p=exOf(it.ex).part;if(p in r)r[p]+=doneSets(it).length}}return r}
+
+// ---------- 画面 ----------
+const view=$('#view');
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===st.tab));
+  const V={today:vToday,history:vHistory,stats:vStats,settings:vSettings}[st.tab];
+  view.innerHTML=V();
+  tick();
+}
+function head(t,sub='',right=''){$('#ttl').textContent=t;$('#sub').textContent=sub;$('#hr').innerHTML=right}
+function tick(){const w=active();if(st.tab==='today'&&w){const m=Math.max(0,Math.round((Date.now()-w.start)/60000));$('#sub').textContent=`${hm(w.start)} 開始 · ${m}分`}}
+setInterval(tick,20000);
+
+function vToday(){
+  const w=active();
+  if(!w){
+    head('Rep Log',mdw(today()));
+    const t=today(),ws=weekStart(t),days=new Set(db.workouts.filter(x=>x.date>=ws&&x.end).map(x=>x.date)).size;
+    const recent=sortedW().filter(x=>x.end).slice(0,3);
+    let h=`<div class="hero"><div class="d">${days?`今週は ${days} 日トレーニングしました`:'今週はまだトレーニングしていません'}</div></div>
+      <button class="btn big" data-act="start">トレーニング開始</button>`;
+    if(db.workouts.length>=5&&Math.min(...db.workouts.map(x=>x.start))<Date.now()-30*864e5&&Date.now()-(db.lastExport||0)>30*864e5)
+      h+=`<div class="hint">記録のバックアップを30日以上とっていません<button data-act="export">書き出す</button></div>`;
+    h+=`<div class="card" style="margin-top:12px"><h2>今週の部位別セット数</h2>${partBars()}</div>`;
+    if(recent.length)h+=`<div class="grp">最近の記録</div>`+recent.map(wRow).join('');
+    return h;
+  }
+  head('トレーニング中','',`<button class="hbtn" data-act="finish">終了</button>`);
+  return editor(w)+`<button class="btn ghost" data-act="pick">＋ 種目を追加</button><button class="link danger" data-act="discard">このトレーニングを破棄</button>`;
+}
+
+function editor(w){
+  if(!w.items.length)return`<div class="empty">「＋ 種目を追加」から始めましょう</div>`;
+  return w.items.map((it,i)=>{
+    const e=exOf(it.ex),p=prevOf(it.ex,w);
+    return`<section class="card ex" id="it${i}"><div class="exh"><div class="exn">${esc(e.name)}<span class="tag">${e.part}</span></div><button class="icon" data-act="rmItem" data-i="${i}" aria-label="種目を外す">✕</button></div>
+    <div class="prev">${p?`前回 ${md(p.date)}：${p.sets.map(s=>setText(e,s)).join(' · ')}`:'はじめての記録'}</div>
+    ${it.sets.map((s,j)=>row(e,s,i,j)).join('')}
+    <div class="exf"><button data-act="delSet" data-i="${i}">− セット</button><button data-act="addSet" data-i="${i}">＋ セット</button></div>
+    <input class="exnote" data-i="${i}" data-note="1" placeholder="メモ（シート位置など）" value="${esc(it.note||'')}"></section>`}).join('');
+}
+function row(e,s,i,j){
+  const wIn=e.kind==='t'?'<span></span><span></span>':`<input class="num" inputmode="decimal" enterkeyhint="next" data-i="${i}" data-j="${j}" data-f="w" value="${s.w??''}" placeholder="${e.kind==='bw'?'自重':'kg'}"><span class="u">${e.kind==='bw'?'+kg':'kg'}</span>`;
+  return`<div class="row${s.d?' done':''}"><span class="sn">${j+1}</span>${wIn}<input class="num" inputmode="numeric" enterkeyhint="done" data-i="${i}" data-j="${j}" data-f="r" value="${s.r??''}" placeholder="${e.kind==='t'?'秒':'回'}"><span class="u">${e.kind==='t'?'秒':'回'}</span><button class="chk" data-act="done" data-i="${i}" data-j="${j}" aria-label="セット完了">✓</button></div>`;
+}
+function wRow(w){const s=wStats(w);return`<button class="wl" data-act="open" data-id="${w.id}"><div class="t"><span>${mdw(w.date)}</span><span>${partsOf(w).join('・')}</span></div><div class="s">${s.ex}種目 · ${s.sets}セット${s.vol?` · ${fmt(s.vol)}kg`:''}${w.end?` · ${Math.round((w.end-w.start)/60000)}分`:''}</div></button>`}
+
+function partBars(){
+  const t=today(),ws=weekStart(t),cur=partSets(ws,addDays(ws,6)),last=partSets(addDays(ws,-7),addDays(ws,-1));
+  const tg=+db.target||10,mx=Math.max(tg*1.25,...Object.values(cur));
+  return PARTS.map(p=>{const v=cur[p],ok=v>=tg;return`<div class="pb"><span class="pl">${p}</span><div class="track"><div class="fill${ok?' ok':''}" style="width:${v/mx*100}%"></div><div class="goal" style="left:${tg/mx*100}%"></div></div><span class="pv">${ok?'✓ ':''}${v}<small>/${tg}</small><span class="lw">先週 ${last[p]}</span></span></div>`}).join('')+`<div class="small mut">縦線は目標（設定で変更できます）。メインで使う部位だけ数えています。</div>`;
+}
+
+// ----- 履歴 -----
+function vHistory(){
+  if(st.detail){
+    const w=curW();if(!w){st.detail=null;return vHistory()}
+    const s=wStats(w);
+    head(mdw(w.date),w.end?`${hm(w.start)}〜${hm(w.end)} · ${s.sets}セット${s.vol?` · ${fmt(s.vol)}kg`:''}`:'記録中');
+    return`<div class="bar"><button data-act="back">‹ 一覧へ</button><button class="danger" data-act="delW">削除</button></div>`+editor(w)+`<button class="btn ghost" data-act="pick">＋ 種目を追加</button>`;
+  }
+  head('履歴');
+  if(!st.cal){const d=new Date();st.cal=[d.getFullYear(),d.getMonth()]}
+  const[Y,M]=st.cal,first=new Date(Y,M,1),n=new Date(Y,M+1,0).getDate(),off=(first.getDay()+6)%7;
+  const pre=`${Y}-${pad(M+1)}-`,ws=db.workouts.filter(w=>w.date.startsWith(pre)).sort((a,b)=>b.start-a.start);
+  const has=new Set(ws.map(w=>w.date)),t=today();
+  let cells='月火水木金土日'.split('').map(c=>`<div class="w">${c}</div>`).join('')+'<div></div>'.repeat(off);
+  for(let d=1;d<=n;d++){const k=pre+pad(d);cells+=`<div class="d${has.has(k)?' has':''}${k===t?' today':''}"${has.has(k)?` data-act="day" data-d="${k}"`:''}>${d}</div>`}
+  let sets=0,vol=0;ws.forEach(w=>{const s=wStats(w);sets+=s.sets;vol+=s.vol});
+  return`<div class="card"><div class="calh"><button class="icon" data-act="cal" data-d="-1">‹</button><b>${Y}年${M+1}月</b><button class="icon" data-act="cal" data-d="1">›</button></div><div class="cal">${cells}</div></div>
+  <div class="tiles" style="margin-bottom:12px"><div><b>${has.size}</b><span>日</span></div><div><b>${sets}</b><span>セット</span></div><div><b>${vol>=10000?fmt(vol/1000)+'t':fmt(vol)}</b><span>${vol>=10000?'ボリューム':'kg ボリューム'}</span></div></div>`
+  +(ws.length?ws.map(wRow).join(''):`<div class="empty">この月の記録はありません</div>`);
+}
+
+// ----- 分析 -----
+function sessionsOf(exId){
+  const e=exOf(exId),k=metric(e),out=[];
+  for(const w of db.workouts.slice().sort((a,b)=>a.start-b.start)){
+    const its=w.items.filter(i=>i.ex===exId);const ss=its.flatMap(doneSets);if(!ss.length)continue;
+    let top=ss[0];for(const s of ss)if(+s[k]>+top[k]||(+s[k]===+top[k]&&+s.r>+top.r))top=s;
+    out.push({date:w.date,top,vol:its.reduce((a,i)=>a+volOf(i),0),best:Math.max(...ss.map(s=>+s[k]||0))});
+  }
+  return out;
+}
+function vStats(){
+  head('分析');
+  const used=[];for(const w of sortedW())for(const it of w.items)if(doneSets(it).length&&!used.includes(it.ex))used.push(it.ex);
+  const wk=[];const t0=weekStart(today());
+  for(let i=7;i>=0;i--){const a=addDays(t0,-7*i),b=addDays(a,6);wk.push({l:md(a),v:new Set(db.workouts.filter(w=>w.date>=a&&w.date<=b).map(w=>w.date)).size,tip:`${md(a)}〜${md(b)}：`})}
+  wk.forEach(x=>x.tip+=`${x.v}日`);
+  let h=`<div class="card"><h2>今週の部位別セット数</h2>${partBars()}</div>
+  <div class="card"><h2>週ごとのトレーニング日数</h2>${barChart(wk,'日',true)}</div>`;
+  if(!used.length)return h+`<div class="empty">トレーニングを記録すると、種目ごとのグラフが出ます</div>`;
+  if(!used.includes(st.anaEx))st.anaEx=used[0];
+  const e=exOf(st.anaEx),ss=sessionsOf(st.anaEx),k=metric(e),u=unitOf(e);
+  const opts=PARTS.concat(['']).map(p=>{const xs=used.filter(id=>exOf(id).part===p);return xs.length?`<optgroup label="${p||'その他'}">${xs.map(id=>`<option value="${id}"${id===st.anaEx?' selected':''}>${esc(exOf(id).name)}</option>`).join('')}</optgroup>`:''}).join('');
+  let bestS=null,bestD='';for(const x of ss)for(const s of [x.top])if(!bestS||+s[k]>+bestS[k]||(+s[k]===+bestS[k]&&+s.r>+bestS.r)){bestS=s;bestD=x.date}
+  let e1=0,e1d='';if(e.kind==='w')for(const x of db.workouts)for(const it of x.items)if(it.ex===e.id)for(const s of doneSets(it)){const v=(+s.w||0)*(1+(+s.r||0)/30);if(+s.r<=12&&v>e1){e1=v;e1d=x.date}}
+  const mv=ss.reduce((a,x)=>x.vol>a.vol?x:a,{vol:0});
+  h+=`<div class="card"><h2>種目ごとの記録</h2><select class="sel" id="anaSel">${opts}</select>
+   <div class="kv"><span>自己ベスト</span><span>${setText(e,bestS)} <small class="mut">${md(bestD)}</small></span></div>
+   ${e.kind==='w'?`<div class="kv"><span>推定1RM（12回以下のセットから）</span><span>${e1?fmt(e1)+'kg':'—'} <small class="mut">${e1d?md(e1d):''}</small></span></div>
+   <div class="kv"><span>1回の最大ボリューム</span><span>${fmt(mv.vol)}kg <small class="mut">${mv.date?md(mv.date):''}</small></span></div>`:''}
+   <div class="kv"><span>記録した回数</span><span>${ss.length}回</span></div></div>
+  <div class="card"><h2>${e.kind==='w'?'最高重量（kg）':e.kind==='t'?'最長時間（秒）':'最高回数'}の推移</h2>${lineChart(ss.slice(-20).map(x=>({l:md(x.date),v:x.best,tip:`${md(x.date)}：${setText(e,x.top)}`})),u)}</div>`;
+  if(e.kind==='w')h+=`<div class="card"><h2>ボリューム（kg）の推移</h2>${barChart(ss.slice(-12).map(x=>({l:md(x.date),v:x.vol,tip:`${md(x.date)}：${fmt(x.vol)}kg`})),'kg')}</div>`;
+  // 自己ベスト一覧
+  const prs=used.map(id=>{const ee=exOf(id),s=sessionsOf(id);let b=null,bd='';for(const x of s)if(!b||+x.top[metric(ee)]>+b[metric(ee)]){b=x.top;bd=x.date}return{ee,b,bd}}).sort((a,b)=>PARTS.indexOf(a.ee.part)-PARTS.indexOf(b.ee.part));
+  h+=`<div class="card"><h2>自己ベスト一覧</h2>${prs.map(x=>`<div class="kv"><span>${esc(x.ee.name)}<span class="tag">${x.ee.part}</span></span><span>${setText(x.ee,x.b)} <small class="mut">${md(x.bd)}</small></span></div>`).join('')}</div>`;
+  return h;
+}
+
+// ----- グラフ（SVG）-----
+function nice(lo,hi,n=4){if(lo===hi){lo-=1;hi+=1}const raw=(hi-lo)/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p,step=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;const a=Math.floor(lo/step)*step,b=Math.ceil(hi/step)*step,t=[];for(let v=a;v<=b+step/2;v+=step)t.push(+v.toFixed(6));return{min:a,max:b,t}}
+const W=340,H=180,L=40,R=12,T=16,B=26;
+function axes(sc,y){return sc.t.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2d34" stroke-width="1"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#8f949e">${v>=10000?fmt(v/1000)+'k':fmt(v)}</text>`).join('')}
+function lineChart(pts){
+  if(pts.length<2)return`<p class="mut small">記録が2回以上になるとグラフが出ます</p>`;
+  const vs=pts.map(p=>p.v),sc=nice(Math.min(...vs),Math.max(...vs));
+  const x=i=>L+(W-L-R)*i/(pts.length-1),y=v=>T+(H-T-B)*(1-(v-sc.min)/(sc.max-sc.min));
+  const d=pts.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  return`<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="推移グラフ">${axes(sc,y)}
+   <path d="${d}" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-linejoin="round"/>
+   ${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="4.5" fill="#ff8a3d" stroke="#1a1c21" stroke-width="2"/>`).join('')}
+   <text x="${L}" y="${H-6}" font-size="10" fill="#8f949e">${pts[0].l}</text><text x="${W-R}" y="${H-6}" font-size="10" fill="#8f949e" text-anchor="end">${pts.at(-1).l}</text>
+   ${pts.map((p,i)=>`<circle class="hit" cx="${x(i)}" cy="${y(p.v)}" r="15" fill="transparent" data-tip="${esc(p.tip)}" data-x="${x(i)/W*100}"/>`).join('')}
+  </svg><div class="tip"></div></div>`;
+}
+function barChart(pts,u,labelAll){
+  if(!pts.length||pts.every(p=>!p.v))return`<p class="mut small">まだデータがありません</p>`;
+  const sc=nice(0,Math.max(...pts.map(p=>p.v)),3),bw=(W-L-R)/pts.length,y=v=>T+(H-T-B)*(1-v/sc.max);
+  return`<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="棒グラフ">${axes(sc,y)}
+   ${pts.map((p,i)=>{const x0=L+i*bw+2,w=Math.max(2,bw-4),y0=y(p.v),h=y(0)-y0,r=Math.min(4,w/2,h);const path=h<=0?'':`M${x0},${y(0)}V${y0+r}Q${x0},${y0} ${x0+r},${y0}H${x0+w-r}Q${x0+w},${y0} ${x0+w},${y0+r}V${y(0)}Z`;
+     return`<path d="${path}" fill="${i===pts.length-1?'#ff8a3d':'#a05a2c'}"/>${labelAll&&p.v?`<text x="${x0+w/2}" y="${y0-4}" font-size="10" fill="#eef0f3" text-anchor="middle">${fmt(p.v)}</text>`:''}
+     <text x="${x0+w/2}" y="${H-8}" font-size="9" fill="#8f949e" text-anchor="middle">${(pts.length<=8||(pts.length-1-i)%2===0)?p.l:''}</text>
+     <rect class="hit" x="${L+i*bw}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent" data-tip="${esc(p.tip)}" data-x="${(x0+w/2)/W*100}"/>`}).join('')}
+  </svg><div class="tip"></div></div>`;
+}
+
+// ----- 設定 -----
+function vSettings(){
+  head('設定');
+  const n=db.workouts.length;
+  return`<div class="card"><h2>目標</h2><label class="field"><span>部位ごとの週の目標セット数</span><input class="sel" id="target" type="number" inputmode="numeric" min="1" max="40" value="${db.target}"></label></div>
+  <div class="card"><h2>自作の種目</h2>${db.custom.length?db.custom.map(e=>`<div class="kv"><span>${esc(e.name)}<span class="tag">${e.part}</span><span class="tag">${{w:'重量',bw:'自重',t:'時間'}[e.kind]}</span></span><button class="danger" data-act="delCustom" data-id="${e.id}">削除</button></div>`).join(''):'<p class="mut small">まだありません</p>'}
+   <button class="btn ghost" data-act="newEx">＋ 種目を作る</button></div>
+  <div class="card"><h2>データ</h2><p class="small mut" style="margin-top:0">記録はこのiPhoneの中だけに保存されています（${n}回分）。機種変更やもしものために、ときどき書き出してファイルに保存してください。${db.lastExport?`<br>最後の書き出し：${mdw(ymd(new Date(db.lastExport)))}`:''}</p>
+   <button class="btn ghost" data-act="export">記録を書き出す</button><button class="btn ghost" data-act="import">ファイルから読み込む</button></div>
+  <p class="small mut" style="text-align:center">Rep Log v1</p>`;
+}
+
+// ---------- シート ----------
+function openSheet(h){closeSheet();const bg=document.createElement('div');bg.id='sheetBg';bg.dataset.act='closeSheet';const s=document.createElement('div');s.id='sheet';s.innerHTML=h;document.body.append(bg,s);document.body.style.overflow='hidden'}
+function closeSheet(){$('#sheetBg')?.remove();$('#sheet')?.remove();document.body.style.overflow=''}
+function recentEx(){const r=[];for(const w of sortedW())for(const it of w.items)if(!r.includes(it.ex))r.push(it.ex);return r}
+function plist(){
+  const w=curW(),inW=new Set(w?w.items.map(i=>i.ex):[]),q=kata(st.pq.trim());
+  const item=e=>{const p=w&&prevOf(e.id,w);return`<button class="pi${inW.has(e.id)?' in':''}" data-act="addEx" data-id="${e.id}"><span>${esc(e.name)}${st.pp?'':`<span class="tag">${e.part}</span>`}</span><small>${inW.has(e.id)?'追加済み':p?setText(e,p.sets[0]):''}</small></button>`};
+  let xs=allEx();
+  if(q)xs=xs.filter(e=>kata(e.name).includes(q)||kata(e.alias).includes(q));
+  if(st.pp)xs=xs.filter(e=>e.part===st.pp);
+  if(q||st.pp)return xs.length?xs.map(item).join(''):`<p class="mut small">見つかりません。下のボタンで作れます</p>`;
+  const rec=recentEx().slice(0,8).map(exOf).filter(e=>e.part);
+  return(rec.length?`<div class="grp">最近</div>`+rec.map(item).join(''):'')+PARTS.map(p=>`<div class="grp">${p}</div>`+xs.filter(e=>e.part===p).map(item).join('')).join('');
+}
+function openPicker(){st.pq='';st.pp='';openSheet(`<div class="sh-h"><b>種目を追加</b><button class="icon" data-act="closeSheet">✕</button></div>
+  <input id="pq" class="search" type="search" placeholder="検索（ひらがなでもOK）" autocomplete="off">
+  <div class="chips" id="pchips">${chips()}</div><div id="plist">${plist()}</div>
+  <button class="btn ghost" data-act="newEx" data-from="pick">＋ 自作の種目を作る</button>`)}
+const chips=()=>['',...PARTS].map(p=>`<button class="chip${st.pp===p?' on':''}" data-act="pp" data-p="${p}">${p||'すべて'}</button>`).join('');
+function openNewEx(fromPick){openSheet(`<div class="sh-h"><b>種目を作る</b><button class="icon" data-act="closeSheet">✕</button></div>
+  <label class="field"><span>名前</span><input id="nxName" class="search" placeholder="例：スミスマシンスクワット" value="${esc(st.pq)}"></label>
+  <div class="field"><span>部位（メインで使うところ）</span><div class="chips" id="nxPart">${PARTS.map((p,i)=>`<button class="chip${i?'':' on'}" data-act="pick1" data-v="${p}">${p}</button>`).join('')}</div></div>
+  <div class="field"><span>記録のしかた</span><div class="chips" id="nxKind"><button class="chip on" data-act="pick1" data-v="w">重量×回数</button><button class="chip" data-act="pick1" data-v="bw">自重（回数）</button><button class="chip" data-act="pick1" data-v="t">時間（秒）</button></div></div>
+  <button class="btn" data-act="saveEx" data-from="${fromPick?'pick':''}">作る</button>`)}
+
+function showSummary(w){
+  const s=wStats(w),min=Math.round((w.end-w.start)/60000),prs=[];
+  for(const it of w.items){const e=exOf(it.ex),k=metric(e),cur=Math.max(...doneSets(it).map(x=>+x[k]||0)),old=bestOf(it.ex,x=>x.start<w.start);if(old>0&&cur>old)prs.push(`🏆 ${esc(e.name)} ${fmt(cur)}${unitOf(e)}（これまで ${fmt(old)}）`)}
+  const ps=partSets(w.date,w.date);
+  openSheet(`<div style="text-align:center;font-size:24px;font-weight:800;margin:6px 0 4px">おつかれさま！</div>
+   <div class="mut small" style="text-align:center;margin-bottom:14px">${mdw(w.date)} ${hm(w.start)}〜${hm(w.end)} · ${min}分</div>
+   <div class="tiles"><div><b>${s.ex}</b><span>種目</span></div><div><b>${s.sets}</b><span>セット</span></div><div><b>${fmt(s.vol)}</b><span>kg ボリューム</span></div></div>
+   ${prs.length?`<ul class="prs">${prs.map(p=>`<li>${p}</li>`).join('')}</ul>`:''}
+   <p class="small mut" style="text-align:center">${partsOf(w).map(p=>`${p} ${ps[p]}セット`).join(' · ')}</p>
+   <button class="btn" data-act="closeSheet">閉じる</button>`);
+}
+
+// ---------- 操作 ----------
+const A={
+  tab(b){st.tab=b.dataset.tab;st.detail=null;closeSheet();render();scrollTo(0,0)},
+  start(){const w={id:uid(),date:today(),start:Date.now(),end:null,items:[]};db.workouts.push(w);db.activeId=w.id;save();render();openPicker()},
+  pick(){openPicker()},
+  closeSheet(){closeSheet()},
+  pp(b){st.pp=b.dataset.p;$('#pchips').innerHTML=chips();$('#plist').innerHTML=plist()},
+  addEx(b){const w=curW();if(!w)return;const id=b.dataset.id,p=prevOf(id,w);
+    w.items.push({ex:id,sets:p?p.sets.map(s=>({w:s.w,r:s.r,d:false})):[{w:'',r:'',d:false}]});save();closeSheet();render();
+    const el=$('#it'+(w.items.length-1));el&&el.scrollIntoView({behavior:'smooth',block:'center'})},
+  rmItem(b,i){const w=curW(),it=w.items[i];if(doneSets(it).length&&!confirm(`${exOf(it.ex).name} を外しますか？完了したセットも消えます`))return;w.items.splice(i,1);save();render()},
+  addSet(b,i){const it=curW().items[i],l=it.sets.at(-1)||{w:'',r:''};it.sets.push({w:l.w,r:l.r,d:false});save();render()},
+  delSet(b,i){const it=curW().items[i];if(it.sets.length<=1)return toast('最後の1セットは消せません（種目ごと外すときは ✕）');if(it.sets.at(-1).d&&!confirm('完了したセットを消しますか？'))return;it.sets.pop();save();render()},
+  done(b,i,j){const w=curW(),it=w.items[i],s=it.sets[j],e=exOf(it.ex);
+    if(s.d){s.d=false;save();render();return}
+    if(!(+s.r>0))return toast(e.kind==='t'?'秒数を入れてください':'回数を入れてください');
+    if(e.kind==='w'&&!(+s.w>0))return toast('重量を入れてください');
+    const k=metric(e),old=bestOf(it.ex,x=>x!==w&&x.start<w.start),inThis=Math.max(0,...w.items.filter(x=>x.ex===it.ex).flatMap(x=>x.sets).filter(x=>x.d).map(x=>+x[k]||0));
+    s.d=true;const nx=it.sets[j+1];if(nx&&!nx.d&&nx.r===''&&nx.w===''){nx.w=s.w;nx.r=s.r}
+    save();render();
+    if(old>0&&+s[k]>old&&+s[k]>inThis)toast(`🏆 自己ベスト！ ${e.name} ${fmt(s[k])}${unitOf(e)}`,3200);
+  },
+  finish(){const w=active();const n=w.items.reduce((a,it)=>a+doneSets(it).length,0);
+    if(!n){if(confirm('完了したセットがありません。このトレーニングを破棄しますか？'))A.discard(null,0,0,true);return}
+    const und=w.items.reduce((a,it)=>a+it.sets.length-doneSets(it).length,0);
+    if(!confirm(und?`トレーニングを終了しますか？\n（✓していない ${und} セットは記録されません）`:'トレーニングを終了しますか？'))return;
+    w.items.forEach(it=>it.sets=doneSets(it));w.items=w.items.filter(it=>it.sets.length);w.end=Date.now();db.activeId=null;save();render();showSummary(w)},
+  discard(b,i,j,force){if(!force&&!confirm('このトレーニングを破棄しますか？（元に戻せません）'))return;db.workouts=db.workouts.filter(w=>w.id!==db.activeId);db.activeId=null;save();render()},
+  open(b){st.tab='history';st.detail=b.dataset.id;render();scrollTo(0,0)},
+  day(b){const ws=db.workouts.filter(w=>w.date===b.dataset.d);if(ws.length){st.detail=ws.sort((a,b)=>b.start-a.start)[0].id;render();scrollTo(0,0)}},
+  back(){st.detail=null;render()},
+  delW(){if(!confirm('この日の記録を削除しますか？（元に戻せません）'))return;const id=st.detail;db.workouts=db.workouts.filter(w=>w.id!==id);if(db.activeId===id)db.activeId=null;st.detail=null;save();render()},
+  cal(b){let[Y,M]=st.cal;M+=+b.dataset.d;if(M<0){M=11;Y--}if(M>11){M=0;Y++}st.cal=[Y,M];render()},
+  newEx(b){openNewEx(b.dataset.from==='pick')},
+  pick1(b){b.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b))},
+  saveEx(b){const name=$('#nxName').value.trim();if(!name)return toast('名前を入れてください');
+    if(allEx().some(e=>e.name===name))return toast('同じ名前の種目があります');
+    const e={id:'c'+uid(),name,part:$('#nxPart .on').dataset.v,kind:$('#nxKind .on').dataset.v,alias:''};db.custom.push(e);save();
+    if(b.dataset.from==='pick'&&curW()){A.addEx({dataset:{id:e.id}})}else{closeSheet();render()}toast(`「${name}」を作りました`)},
+  delCustom(b){const e=exOf(b.dataset.id);const used=db.workouts.some(w=>w.items.some(i=>i.ex===e.id));
+    if(!confirm(used?`「${e.name}」を削除しますか？\nこの種目の過去の記録も一覧やグラフに出なくなります`:`「${e.name}」を削除しますか？`))return;
+    if(used){db.workouts.forEach(w=>w.items=w.items.filter(i=>i.ex!==e.id))}db.custom=db.custom.filter(x=>x.id!==e.id);save();render()},
+  async export(){const name=`replog-${today()}.json`,txt=JSON.stringify(db),file=new File([txt],name,{type:'application/json'});
+    let ok=false;
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});ok=true}catch(e){if(e.name==='AbortError')return}}
+    if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    db.lastExport=Date.now();save();render();toast('書き出しました')},
+  import(){$('#file').value='';$('#file').click()},
+};
+document.addEventListener('click',ev=>{
+  const hit=ev.target.closest('.hit');
+  if(hit){const c=hit.closest('.chart'),t=c.querySelector('.tip');t.textContent=hit.dataset.tip;t.style.left=Math.min(85,Math.max(15,+hit.dataset.x))+'%';t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2500);return}
+  const b=ev.target.closest('[data-act]');if(!b)return;
+  const f=A[b.dataset.act];if(f)f(b,+b.dataset.i,+b.dataset.j);
+});
+document.addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.id==='pq'){st.pq=t.value;$('#plist').innerHTML=plist();return}
+  if(t.id==='target'){const v=+t.value;if(v>0){db.target=v;save()}return}
+  const w=curW();if(!w||!t.dataset.i)return;const it=w.items[+t.dataset.i];if(!it)return;
+  if(t.dataset.note){it.note=t.value;save();return}
+  if(!t.dataset.f)return;const s=it.sets[+t.dataset.j];
+  const v=t.value.replace(/[，,]/g,'.').replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim();
+  if(v===''){s[t.dataset.f]=''}else if(!isNaN(+v)){s[t.dataset.f]=+v}
+  save();
+});
+document.addEventListener('change',ev=>{if(ev.target.id==='anaSel'){st.anaEx=ev.target.value;render()}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.classList.contains('num')){const all=[...document.querySelectorAll('.num')],i=all.indexOf(ev.target);ev.preventDefault();if(ev.target.dataset.f==='w'&&all[i+1])all[i+1].focus();else ev.target.blur()}});
+$('#file').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!(d&&d.v===1&&Array.isArray(d.workouts)))throw 0;
+    if(!confirm(`${d.workouts.length}回分の記録を読み込みます。\nいまこのiPhoneにある記録（${db.workouts.length}回分）は置き換わります。よろしいですか？`))return;
+    db=Object.assign(blank(),d);save();st.detail=null;render();toast('読み込みました')}
+  catch(e){toast('このファイルは読み込めません')}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
