@@ -112,6 +112,16 @@ nav svg{width:24px;height:24px}
 .hero .d{font-size:15px;color:var(--mut)}
 .hint{background:var(--sf2);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:8px}
 .hint button{color:var(--acc);font-weight:800;flex:none}
+#vbar{position:fixed;left:0;right:0;z-index:7;background:rgba(26,28,33,.97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 12px}
+#vbar[hidden]{display:none}
+#vbar .vrow{display:flex;gap:8px;max-width:560px;margin:0 auto}
+#vin{flex:1;min-width:0;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:17px}
+#vin:focus{outline:2px solid var(--acc);border-color:transparent}
+#vok{flex:none;padding:0 16px;border-radius:12px;background:var(--acc);color:#1a0d03;font-weight:800;font-size:16px}
+#vok:disabled{background:var(--sf2);color:#5d626c}
+#vprev{max-width:560px;margin:0 auto 8px;font-size:16px;font-weight:700;line-height:1.4}
+#vprev .mut{font-weight:500;font-size:13px}
+body.hasv{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -123,6 +133,7 @@ nav svg{width:24px;height:24px}
   <button data-act="tab" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>分析</button>
   <button data-act="tab" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>設定</button>
 </nav>
+<div id="vbar" hidden><div id="vprev" hidden></div><div class="vrow"><input id="vin" type="text" placeholder="🎤 話して記録（例：8回）" autocomplete="off" enterkeyhint="done"><button id="vok" data-act="voiceOk" disabled>✓ 記録</button></div></div>
 <div id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <script>
@@ -195,12 +206,116 @@ function prevOf(exId,w){for(const x of sortedW()){if(x===w||x.start>=w.start)con
 function bestOf(exId,pred){const e=exOf(exId),k=metric(e);let b=0;for(const w of db.workouts){if(!pred(w))continue;for(const it of w.items)if(it.ex===exId)for(const s of it.sets)if(s.d&&+s[k]>b)b=+s[k]}return b}
 function partSets(from,to){const r={};PARTS.forEach(p=>r[p]=0);for(const w of db.workouts){if(w.date<from||w.date>to)continue;for(const it of w.items){const p=exOf(it.ex).part;if(p in r)r[p]+=doneSets(it).length}}return r}
 
+function prMsg(w,it,s){const e=exOf(it.ex),k=metric(e),old=bestOf(it.ex,x=>x!==w&&x.start<w.start),inThis=Math.max(0,...w.items.filter(x=>x.ex===it.ex).flatMap(x=>x.sets).filter(x=>x.d&&x!==s).map(x=>+x[k]||0));
+  return old>0&&+s[k]>old&&+s[k]>inThis?`🏆 自己ベスト！ ${e.name} ${fmt(s[k])}${unitOf(e)}`:''}
+
+// ---------- 音声入力（キーボードの音声入力で書かれた文を読み取る）----------
+const KN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+function kanjiNum(s){let n=0,c=0;for(const ch of s){if(ch==='十'){n+=(c||1)*10;c=0}else c=KN[ch]}return n+c}
+const SAME=/同じ|おなじ|もう\s*(1|一|ひと)\s*(セット|回|かい)|もういっかい|もう一丁|もういっちょ/g;
+const OKW=/^(ok|okay|オーケー|オッケー|おっけー|おけ|完了|かんりょう|はい|よし|done|できた|クリア|終わり|おわり)$/i;
+function parseV(raw){
+  let t=String(raw).replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[，,]/g,'.')
+    .replace(/[〇零一二三四五六七八九十]+(?=\s*(回|かい|セット|せっと|キロ|きろ|秒|分|レップ))/g,kanjiNum)
+    .replace(/(\d)\s*(点|てん)\s*(\d)/g,'$1.$3').trim();
+  if(!t)return null;
+  const o={w:null,r:null,n:1,same:false,ok:false,bw:false,ex:null,unknown:''};
+  if(new RegExp(SAME.source).test(t)){o.same=true;t=t.replace(SAME,' ')}
+  t=t.replace(/(\d+(?:\.\d+)?)\s*(キログラム|キロ|きろ|kg)/gi,(m,a)=>{o.w=+a;return' '})
+     .replace(/(\d+)\s*(セット|せっと|set)/gi,(m,a)=>{o.n=Math.min(10,+a);return' '})
+     .replace(/(\d+)\s*(回|かい|レップ|reps?)/gi,(m,a)=>{o.r=+a;return' '})
+     .replace(/(\d+)\s*分\s*(\d+)\s*(秒|びょう)/g,(m,a,b)=>{o.r=+a*60+ +b;return' '})
+     .replace(/(\d+)\s*(秒|びょう)/g,(m,a)=>{o.r=+a;return' '})
+     .replace(/(\d+)\s*分/g,(m,a)=>{o.r=+a*60;return' '});
+  if(/自重|じじゅう/.test(t)){o.bw=true;t=t.replace(/自重|じじゅう/g,' ')}
+  const bare=(t.match(/\d+(?:\.\d+)?/g)||[]).map(Number);t=t.replace(/\d+(?:\.\d+)?/g,' ');
+  if(bare.length){if(o.w==null&&o.r==null&&bare.length>=2){o.w=bare[0];o.r=bare[1]}else if(o.r==null)o.r=bare[0];else if(o.w==null)o.w=bare[0]}
+  let rest=t.replace(/[\s、。.!！?？・]/g,'').replace(/^(えー|えっと|あと|次|つぎ|ラスト)+/,'');
+  rest=rest.replace(/(でした|です|やりました|やった|ました|ずつ|ください|ね|よ)/g,'');
+  if(OKW.test(rest)){o.ok=true;rest=''}
+  if(rest.length>=2){
+    // 「ベンチを…で」のような助詞で区切って、種目名らしい部分を探す
+    const segs=[rest,...rest.split(/[をではがもとにの]/)].filter(x=>x.length>=2);
+    for(const sg of segs){o.ex=matchEx(sg);if(o.ex)break}
+    if(!o.ex)o.unknown=segs.sort((x,y)=>y.length-x.length)[1]||rest;
+  }
+  return o;
+}
+function matchEx(r){
+  const q=kata(r),w=active(),inW=new Set(w?w.items.map(i=>i.ex):[]),rec=recentEx();let best=null,bs=-1;
+  for(const e of allEx()){
+    const keys=[kata(e.name.replace(/（.*?）/g,'')),kata(e.name),...kata(e.alias).split(/\s+/).filter(Boolean)];
+    for(const k of keys){let s=-1;
+      if(k===q)s=100;else if(k.startsWith(q))s=80-(k.length-q.length)*.5;else if(k.includes(q))s=60-(k.length-q.length)*.5;else if(q.includes(k)&&k.length>=3)s=50+k.length;
+      if(s<0)continue;if(inW.has(e.id))s+=15;const ri=rec.indexOf(e.id);if(ri>=0)s+=Math.max(0,8-ri);
+      if(s>bs){bs=s;best=e}}
+  }
+  return best;
+}
+function curItem(w){if(!w.items.length)return-1;if(st.lastItem!=null&&w.items[st.lastItem])return st.lastItem;const i=w.items.findIndex(it=>it.sets.some(s=>!s.d));return i>=0?i:w.items.length-1}
+// 何をどう記録するかを決める（まだ書き込まない）
+function planV(o,w){
+  if(!o||!w)return null;
+  if(o.unknown)return{err:`「${o.unknown}」という種目が見つかりません`};
+  if(!o.ex&&!o.ok&&!o.same&&o.w==null&&o.r==null&&!o.bw)return{err:'聞き取れませんでした。「8回」「80キロ 8回」のように話してください'};
+  let idx;
+  if(o.ex){idx=w.items.findIndex(i=>i.ex===o.ex.id&&i.sets.some(s=>!s.d));if(idx<0)idx=w.items.findIndex(i=>i.ex===o.ex.id)}
+  else{idx=curItem(w);if(idx<0)return{err:'先に種目を追加するか、種目名も話してください（例：ベンチ 80キロ 8回）'}}
+  const exId=idx>=0?w.items[idx].ex:o.ex.id,e=exOf(exId);
+  let base;if(idx>=0)base=w.items[idx].sets.map(s=>({...s}));else{const p=prevOf(exId,w);base=p?p.sets.map(s=>({w:s.w,r:s.r,d:false})):[{w:'',r:'',d:false}]}
+  const lastDone=[...base].reverse().find(s=>s.d);
+  if(o.same&&!lastDone)return{err:'「同じ」にする前のセットがまだありません'};
+  const tg=[];let from=0;
+  for(let k=0;k<o.n;k++){
+    let j=base.findIndex((s,x)=>x>=from&&!s.d);
+    const src=j>=0?base[j]:(base.at(-1)||{w:'',r:''});
+    if(j<0){base.push({w:src.w,r:src.r,d:false});j=base.length-1}
+    from=j+1;
+    let wv=o.same?lastDone.w:src.w,rv=o.same?lastDone.r:src.r;
+    if(o.w!=null)wv=o.w;else if(o.bw)wv='';
+    if(o.r!=null)rv=o.r;
+    if(e.kind!=='t'&&(wv===''||wv==null)&&e.kind==='w'&&lastDone)wv=lastDone.w;
+    if(!(+rv>0))return{err:`${e.name}：${e.kind==='t'?'秒数':'回数'}がわかりません（例：「8回」）`};
+    if(e.kind==='w'&&!(+wv>0))return{err:`${e.name}：重量がわかりません（例：「80キロ 8回」）`};
+    tg.push({j,w:e.kind==='t'?'':wv,r:rv});
+  }
+  const nos=tg.map(x=>x.j+1),lbl=nos.length>1?`${nos[0]}〜${nos.at(-1)}セット目`:`${nos[0]}セット目`;
+  return{idx,exId,base:idx<0?base:null,tg,label:`${e.name} ${lbl}：${setText(e,tg[0])}${tg.length>1?` ×${tg.length}セット`:''}${idx<0?'（種目を追加）':''}`};
+}
+function applyV(p,w){
+  let idx=p.idx;
+  if(idx<0){w.items.push({ex:p.exId,sets:p.base.map(s=>({w:s.w,r:s.r,d:false}))});idx=w.items.length-1}
+  const it=w.items[idx];let pr='';
+  for(const x of p.tg){while(it.sets.length<=x.j){const l=it.sets.at(-1)||{w:'',r:''};it.sets.push({w:l.w,r:l.r,d:false})}
+    const s=it.sets[x.j];s.w=x.w;s.r=x.r;pr=prMsg(w,it,s)||pr;s.d=true}
+  st.lastItem=idx;save();render();
+  const el=$('#it'+idx);el&&el.scrollIntoView({behavior:'smooth',block:'center'});
+  return pr||`✓ ${p.label.replace('（種目を追加）','')}`;
+}
+let vPlan=null;
+const vbar=$('#vbar'),vin=$('#vin'),vprev=$('#vprev'),vok=$('#vok');
+function vUpdate(){
+  const w=active();vPlan=w?planV(parseV(vin.value),w):null;
+  if(!vPlan){vprev.hidden=document.activeElement!==vin;vprev.innerHTML='<span class="mut">キーボードのマイク🎙を押して話してください<br>例：「8回」「82.5キロ 6回」「OK」「同じ」「スクワット 100キロ 5回」</span>';vok.disabled=true;return}
+  vprev.hidden=false;
+  if(vPlan.err){vprev.innerHTML=`<span class="danger">${esc(vPlan.err)}</span>`;vok.disabled=true}
+  else{vprev.textContent=vPlan.label;vok.disabled=false}
+}
+function vPos(){const vv=window.visualViewport;const kb=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;vbar.style.bottom=(kb>60?kb:document.querySelector('nav').offsetHeight)+'px'}
+vin.addEventListener('input',vUpdate);
+vin.addEventListener('focus',()=>{vUpdate();setTimeout(vPos,300)});
+vin.addEventListener('blur',()=>setTimeout(()=>{vUpdate();vPos()},100));
+vin.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();A.voiceOk()}});
+if(window.visualViewport){visualViewport.addEventListener('resize',vPos);visualViewport.addEventListener('scroll',vPos)}
+window.addEventListener('resize',vPos);
+
 // ---------- 画面 ----------
 const view=$('#view');
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===st.tab));
   const V={today:vToday,history:vHistory,stats:vStats,settings:vSettings}[st.tab];
   view.innerHTML=V();
+  const sv=st.tab==='today'&&!!active();vbar.hidden=!sv;document.body.classList.toggle('hasv',sv);if(sv){vPos();vUpdate()}
   tick();
 }
 function head(t,sub='',right=''){$('#ttl').textContent=t;$('#sub').textContent=sub;$('#hr').innerHTML=right}
@@ -342,7 +457,7 @@ function vSettings(){
    <button class="btn ghost" data-act="newEx">＋ 種目を作る</button></div>
   <div class="card"><h2>データ</h2><p class="small mut" style="margin-top:0">記録はこのiPhoneの中だけに保存されています（${n}回分）。機種変更やもしものために、ときどき書き出してファイルに保存してください。${db.lastExport?`<br>最後の書き出し：${mdw(ymd(new Date(db.lastExport)))}`:''}</p>
    <button class="btn ghost" data-act="export">記録を書き出す</button><button class="btn ghost" data-act="import">ファイルから読み込む</button></div>
-  <p class="small mut" style="text-align:center">Rep Log v1</p>`;
+  <p class="small mut" style="text-align:center">Rep Log v2</p>`;
 }
 
 // ---------- シート ----------
@@ -385,25 +500,26 @@ function showSummary(w){
 // ---------- 操作 ----------
 const A={
   tab(b){st.tab=b.dataset.tab;st.detail=null;closeSheet();render();scrollTo(0,0)},
-  start(){const w={id:uid(),date:today(),start:Date.now(),end:null,items:[]};db.workouts.push(w);db.activeId=w.id;save();render();openPicker()},
+  start(){const w={id:uid(),date:today(),start:Date.now(),end:null,items:[]};db.workouts.push(w);db.activeId=w.id;st.lastItem=null;save();render();openPicker()},
   pick(){openPicker()},
   closeSheet(){closeSheet()},
   pp(b){st.pp=b.dataset.p;$('#pchips').innerHTML=chips();$('#plist').innerHTML=plist()},
   addEx(b){const w=curW();if(!w)return;const id=b.dataset.id,p=prevOf(id,w);
-    w.items.push({ex:id,sets:p?p.sets.map(s=>({w:s.w,r:s.r,d:false})):[{w:'',r:'',d:false}]});save();closeSheet();render();
+    w.items.push({ex:id,sets:p?p.sets.map(s=>({w:s.w,r:s.r,d:false})):[{w:'',r:'',d:false}]});st.lastItem=w.items.length-1;save();closeSheet();render();
     const el=$('#it'+(w.items.length-1));el&&el.scrollIntoView({behavior:'smooth',block:'center'})},
-  rmItem(b,i){const w=curW(),it=w.items[i];if(doneSets(it).length&&!confirm(`${exOf(it.ex).name} を外しますか？完了したセットも消えます`))return;w.items.splice(i,1);save();render()},
+  rmItem(b,i){const w=curW(),it=w.items[i];if(doneSets(it).length&&!confirm(`${exOf(it.ex).name} を外しますか？完了したセットも消えます`))return;w.items.splice(i,1);st.lastItem=null;save();render()},
   addSet(b,i){const it=curW().items[i],l=it.sets.at(-1)||{w:'',r:''};it.sets.push({w:l.w,r:l.r,d:false});save();render()},
   delSet(b,i){const it=curW().items[i];if(it.sets.length<=1)return toast('最後の1セットは消せません（種目ごと外すときは ✕）');if(it.sets.at(-1).d&&!confirm('完了したセットを消しますか？'))return;it.sets.pop();save();render()},
   done(b,i,j){const w=curW(),it=w.items[i],s=it.sets[j],e=exOf(it.ex);
     if(s.d){s.d=false;save();render();return}
     if(!(+s.r>0))return toast(e.kind==='t'?'秒数を入れてください':'回数を入れてください');
     if(e.kind==='w'&&!(+s.w>0))return toast('重量を入れてください');
-    const k=metric(e),old=bestOf(it.ex,x=>x!==w&&x.start<w.start),inThis=Math.max(0,...w.items.filter(x=>x.ex===it.ex).flatMap(x=>x.sets).filter(x=>x.d).map(x=>+x[k]||0));
-    s.d=true;const nx=it.sets[j+1];if(nx&&!nx.d&&nx.r===''&&nx.w===''){nx.w=s.w;nx.r=s.r}
+    const pr=prMsg(w,it,s);
+    s.d=true;st.lastItem=i;const nx=it.sets[j+1];if(nx&&!nx.d&&nx.r===''&&nx.w===''){nx.w=s.w;nx.r=s.r}
     save();render();
-    if(old>0&&+s[k]>old&&+s[k]>inThis)toast(`🏆 自己ベスト！ ${e.name} ${fmt(s[k])}${unitOf(e)}`,3200);
+    if(pr)toast(pr,3200);
   },
+  voiceOk(){if(!vPlan||vPlan.err)return;const msg=applyV(vPlan,active());vin.value='';vin.blur();vUpdate();toast(msg,3200)},
   finish(){const w=active();const n=w.items.reduce((a,it)=>a+doneSets(it).length,0);
     if(!n){if(confirm('完了したセットがありません。このトレーニングを破棄しますか？'))A.discard(null,0,0,true);return}
     const und=w.items.reduce((a,it)=>a+it.sets.length-doneSets(it).length,0);
