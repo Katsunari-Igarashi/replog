@@ -188,6 +188,10 @@ const hm=t=>{const d=new Date(t);return`${d.getHours()}:${pad(d.getMinutes())}`}
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('ja-JP');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const kata=s=>String(s).toLowerCase().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+// 照合用：ひらがな→カタカナにし、スペース・「・」・記号・かっこを取り除く（中身は残す）
+const nrm=s=>kata(s).replace(/[\s　・･·\/／_\-－—()（）「」\[\]【】.,、。]/g,'');
+// 名前を区切り（スペースや「・」）で分けた語
+const toks=s=>kata(s).replace(/[()（）]/g,' ').split(/[\s　・･·\/／_\-－—,、]+/).filter(x=>x.length>=2);
 let toastT;function toast(m,ms=2200){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)}
 
 const allEx=()=>EX.concat(db.custom);
@@ -242,11 +246,15 @@ function parseV(raw){
   return o;
 }
 function matchEx(r){
-  const q=kata(r),w=active(),inW=new Set(w?w.items.map(i=>i.ex):[]),rec=recentEx();let best=null,bs=-1;
+  const q=nrm(r),w=active(),inW=new Set(w?w.items.map(i=>i.ex):[]),rec=recentEx();let best=null,bs=-1;
+  if(q.length<2)return null;
   for(const e of allEx()){
-    const keys=[kata(e.name.replace(/（.*?）/g,'')),kata(e.name),...kata(e.alias).split(/\s+/).filter(Boolean)];
-    for(const k of keys){let s=-1;
-      if(k===q)s=100;else if(k.startsWith(q))s=80-(k.length-q.length)*.5;else if(k.includes(q))s=60-(k.length-q.length)*.5;else if(q.includes(k)&&k.length>=3)s=50+k.length;
+    const keys=[nrm(e.name.replace(/（.*?）|\(.*?\)/g,'')),nrm(e.name),...String(e.alias||'').split(/[\s　,、]+/).map(nrm).filter(Boolean)];
+    const tk=toks(e.name);
+    for(const k of keys.concat(['*'])){let s=-1;
+      if(k==='*'){ // 語の順番が違っても、名前の語を2つ以上含めば候補にする（例：「ロウ マシン」）
+        const hit=tk.filter(t=>q.includes(nrm(t)));if(tk.length>=2&&hit.length>=2&&nrm(hit.join('')).length>=q.length*.7)s=55+hit.length*5;}
+      else if(k===q)s=100;else if(k.startsWith(q))s=80-(k.length-q.length)*.5;else if(k.includes(q))s=60-(k.length-q.length)*.5;else if(q.includes(k)&&k.length>=3)s=50+k.length;
       if(s<0)continue;if(inW.has(e.id))s+=15;const ri=rec.indexOf(e.id);if(ri>=0)s+=Math.max(0,8-ri);
       if(s>bs){bs=s;best=e}}
   }
@@ -453,11 +461,11 @@ function vSettings(){
   head('設定');
   const n=db.workouts.length;
   return`<div class="card"><h2>目標</h2><label class="field"><span>部位ごとの週の目標セット数</span><input class="sel" id="target" type="number" inputmode="numeric" min="1" max="40" value="${db.target}"></label></div>
-  <div class="card"><h2>自作の種目</h2>${db.custom.length?db.custom.map(e=>`<div class="kv"><span>${esc(e.name)}<span class="tag">${e.part}</span><span class="tag">${{w:'重量',bw:'自重',t:'時間'}[e.kind]}</span></span><button class="danger" data-act="delCustom" data-id="${e.id}">削除</button></div>`).join(''):'<p class="mut small">まだありません</p>'}
+  <div class="card"><h2>自作の種目</h2>${db.custom.length?db.custom.map(e=>`<div class="kv"><span>${esc(e.name)}<span class="tag">${e.part}</span><span class="tag">${{w:'重量',bw:'自重',t:'時間'}[e.kind]}</span></span><button class="hbtn" style="background:var(--sf2);color:var(--ink)" data-act="editEx" data-id="${e.id}">編集</button></div>`).join(''):'<p class="mut small">まだありません</p>'}
    <button class="btn ghost" data-act="newEx">＋ 種目を作る</button></div>
   <div class="card"><h2>データ</h2><p class="small mut" style="margin-top:0">記録はこのiPhoneの中だけに保存されています（${n}回分）。機種変更やもしものために、ときどき書き出してファイルに保存してください。${db.lastExport?`<br>最後の書き出し：${mdw(ymd(new Date(db.lastExport)))}`:''}</p>
    <button class="btn ghost" data-act="export">記録を書き出す</button><button class="btn ghost" data-act="import">ファイルから読み込む</button></div>
-  <p class="small mut" style="text-align:center">Rep Log v2</p>`;
+  <p class="small mut" style="text-align:center">Rep Log v3</p>`;
 }
 
 // ---------- シート ----------
@@ -465,10 +473,10 @@ function openSheet(h){closeSheet();const bg=document.createElement('div');bg.id=
 function closeSheet(){$('#sheetBg')?.remove();$('#sheet')?.remove();document.body.style.overflow=''}
 function recentEx(){const r=[];for(const w of sortedW())for(const it of w.items)if(!r.includes(it.ex))r.push(it.ex);return r}
 function plist(){
-  const w=curW(),inW=new Set(w?w.items.map(i=>i.ex):[]),q=kata(st.pq.trim());
+  const w=curW(),inW=new Set(w?w.items.map(i=>i.ex):[]),q=nrm(st.pq);
   const item=e=>{const p=w&&prevOf(e.id,w);return`<button class="pi${inW.has(e.id)?' in':''}" data-act="addEx" data-id="${e.id}"><span>${esc(e.name)}${st.pp?'':`<span class="tag">${e.part}</span>`}</span><small>${inW.has(e.id)?'追加済み':p?setText(e,p.sets[0]):''}</small></button>`};
   let xs=allEx();
-  if(q)xs=xs.filter(e=>kata(e.name).includes(q)||kata(e.alias).includes(q));
+  if(q)xs=xs.filter(e=>nrm(e.name).includes(q)||nrm(e.alias||'').includes(q));
   if(st.pp)xs=xs.filter(e=>e.part===st.pp);
   if(q||st.pp)return xs.length?xs.map(item).join(''):`<p class="mut small">見つかりません。下のボタンで作れます</p>`;
   const rec=recentEx().slice(0,8).map(exOf).filter(e=>e.part);
@@ -479,11 +487,17 @@ function openPicker(){st.pq='';st.pp='';openSheet(`<div class="sh-h"><b>種目�
   <div class="chips" id="pchips">${chips()}</div><div id="plist">${plist()}</div>
   <button class="btn ghost" data-act="newEx" data-from="pick">＋ 自作の種目を作る</button>`)}
 const chips=()=>['',...PARTS].map(p=>`<button class="chip${st.pp===p?' on':''}" data-act="pp" data-p="${p}">${p||'すべて'}</button>`).join('');
-function openNewEx(fromPick){openSheet(`<div class="sh-h"><b>種目を作る</b><button class="icon" data-act="closeSheet">✕</button></div>
-  <label class="field"><span>名前</span><input id="nxName" class="search" placeholder="例：スミスマシンスクワット" value="${esc(st.pq)}"></label>
-  <div class="field"><span>部位（メインで使うところ）</span><div class="chips" id="nxPart">${PARTS.map((p,i)=>`<button class="chip${i?'':' on'}" data-act="pick1" data-v="${p}">${p}</button>`).join('')}</div></div>
-  <div class="field"><span>記録のしかた</span><div class="chips" id="nxKind"><button class="chip on" data-act="pick1" data-v="w">重量×回数</button><button class="chip" data-act="pick1" data-v="bw">自重（回数）</button><button class="chip" data-act="pick1" data-v="t">時間（秒）</button></div></div>
-  <button class="btn" data-act="saveEx" data-from="${fromPick?'pick':''}">作る</button>`)}
+function openNewEx(fromPick,editId){
+  const e=editId?db.custom.find(x=>x.id===editId):null;
+  const part=e?e.part:PARTS[0],kind=e?e.kind:'w';
+  const K=[['w','重量×回数'],['bw','自重（回数）'],['t','時間（秒）']];
+  openSheet(`<div class="sh-h"><b>${e?'種目を編集':'種目を作る'}</b><button class="icon" data-act="closeSheet">✕</button></div>
+  <label class="field"><span>名前</span><input id="nxName" class="search" placeholder="例：スミスマシンスクワット" value="${esc(e?e.name:st.pq)}"></label>
+  <div class="field"><span>部位（メインで使うところ）</span><div class="chips" id="nxPart">${PARTS.map(p=>`<button class="chip${p===part?' on':''}" data-act="pick1" data-v="${p}">${p}</button>`).join('')}</div></div>
+  <div class="field"><span>記録のしかた</span><div class="chips" id="nxKind">${K.map(([v,l])=>`<button class="chip${v===kind?' on':''}" data-act="pick1" data-v="${v}">${l}</button>`).join('')}</div></div>
+  <label class="field"><span>音声での呼び方（なくてもOK・スペースで区切って複数）</span><input id="nxAlias" class="search" placeholder="例：マシンロウ 片手ロウ" value="${esc(e?e.alias:'')}"></label>
+  <button class="btn" data-act="saveEx" data-from="${fromPick?'pick':''}" data-id="${e?e.id:''}">${e?'保存':'作る'}</button>
+  ${e?`<button class="link danger" data-act="delCustom" data-id="${e.id}">この種目を削除</button>`:''}`)}
 
 function showSummary(w){
   const s=wStats(w),min=Math.round((w.end-w.start)/60000),prs=[];
@@ -533,13 +547,18 @@ const A={
   cal(b){let[Y,M]=st.cal;M+=+b.dataset.d;if(M<0){M=11;Y--}if(M>11){M=0;Y++}st.cal=[Y,M];render()},
   newEx(b){openNewEx(b.dataset.from==='pick')},
   pick1(b){b.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b))},
-  saveEx(b){const name=$('#nxName').value.trim();if(!name)return toast('名前を入れてください');
-    if(allEx().some(e=>e.name===name))return toast('同じ名前の種目があります');
-    const e={id:'c'+uid(),name,part:$('#nxPart .on').dataset.v,kind:$('#nxKind .on').dataset.v,alias:''};db.custom.push(e);save();
+  editEx(b){openNewEx(false,b.dataset.id)},
+  saveEx(b){const name=$('#nxName').value.trim().replace(/\s+/g,' ');if(!name)return toast('名前を入れてください');
+    const eid=b.dataset.id,part=$('#nxPart .on').dataset.v,kind=$('#nxKind .on').dataset.v,alias=$('#nxAlias').value.trim();
+    if(allEx().some(e=>e.name===name&&e.id!==eid))return toast('同じ名前の種目があります');
+    if(eid){const e=db.custom.find(x=>x.id===eid);if(!e)return;
+      if(e.kind!==kind&&db.workouts.some(w=>w.items.some(i=>i.ex===eid))&&!confirm('記録のしかたを変えると、これまでの記録の表示やグラフが変わります。変更しますか？'))return;
+      Object.assign(e,{name,part,kind,alias});save();closeSheet();render();return toast(`「${name}」を保存しました`)}
+    const e={id:'c'+uid(),name,part,kind,alias};db.custom.push(e);save();
     if(b.dataset.from==='pick'&&curW()){A.addEx({dataset:{id:e.id}})}else{closeSheet();render()}toast(`「${name}」を作りました`)},
   delCustom(b){const e=exOf(b.dataset.id);const used=db.workouts.some(w=>w.items.some(i=>i.ex===e.id));
     if(!confirm(used?`「${e.name}」を削除しますか？\nこの種目の過去の記録も一覧やグラフに出なくなります`:`「${e.name}」を削除しますか？`))return;
-    if(used){db.workouts.forEach(w=>w.items=w.items.filter(i=>i.ex!==e.id))}db.custom=db.custom.filter(x=>x.id!==e.id);save();render()},
+    if(used){db.workouts.forEach(w=>w.items=w.items.filter(i=>i.ex!==e.id))}db.custom=db.custom.filter(x=>x.id!==e.id);save();closeSheet();render()},
   async export(){const name=`replog-${today()}.json`,txt=JSON.stringify(db),file=new File([txt],name,{type:'application/json'});
     let ok=false;
     if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});ok=true}catch(e){if(e.name==='AbortError')return}}
