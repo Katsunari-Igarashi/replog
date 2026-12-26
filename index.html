@@ -117,6 +117,20 @@ nav svg{width:24px;height:24px}
 .seg{display:flex;background:var(--sf2);border-radius:10px;padding:3px}
 .seg button{min-width:48px;height:32px;border-radius:8px;font-size:14px;font-weight:700;color:var(--mut)}
 .seg button.on{background:var(--acc);color:#1a0d03}
+.hrow{display:grid;grid-template-columns:22px 1fr 1fr 1fr 54px;gap:4px 6px;align-items:center;padding:5px 6px;margin:0 -6px 4px;border-radius:12px}
+.hrow.done{background:var(--okd)}
+.hrow.hh{padding-top:0;padding-bottom:0;margin-bottom:0;font-size:11px;color:var(--mut);text-align:center}
+.hrow .num{height:46px;font-size:19px}
+.hrow .num.rs{height:38px;font-size:16px;color:var(--mut)}
+.hrow .chk{height:auto;align-self:stretch}
+.hrow.done .num{background:transparent;border-color:transparent;color:var(--ok)}
+.sn.rl{font-size:11px;font-weight:500}
+.hrbox{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--mut)}
+.hrbox label{display:flex;align-items:center;gap:4px}
+.hrbox .num{width:68px;height:40px;font-size:18px}
+.hl{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin:10px 0 6px;font-weight:800;font-size:15px}
+.hl .lw{text-align:right}
+.hsum{background:var(--sf2);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:700;font-size:14px}
 #vbar{position:fixed;left:0;right:0;z-index:7;background:rgba(26,28,33,.97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 12px}
 #vbar[hidden]{display:none}
 #vbar .vrow{display:flex;gap:8px;max-width:560px;margin:0 auto}
@@ -164,8 +178,10 @@ const PRESET=[
  ['hipthrust','ヒップスラスト','脚'],['lunge','ランジ','脚'],['calf','カーフレイズ','脚'],['adductor','アダクション（内もも）','脚','w','うちもも'],
  ['crunch','クランチ','腹','bw'],['abroller','アブローラー','腹','bw'],['legraise','レッグレイズ','腹','bw'],['plank','プランク','腹','t'],
  ['cablecrunch','ケーブルクランチ','腹'],['abmachine','アブドミナル（マシン）','腹'],
+ ['hiit','HIIT（トレッドミル）','有酸素','hiit','ひいと ひっと いんたーばる トレッドミル ダッシュ'],
 ];
 const EX=PRESET.map(([id,name,part,kind='w',alias=''])=>({id,name,part,kind,alias}));
+const ALLP=PARTS.concat(['有酸素']);
 
 // ---------- データ ----------
 const KEY='replog.v1';
@@ -205,13 +221,23 @@ const sortedW=()=>db.workouts.slice().sort((a,b)=>b.start-a.start);
 const active=()=>db.workouts.find(w=>w.id===db.activeId)||null;
 const curW=()=>st.tab==='today'?active():db.workouts.find(w=>w.id===st.detail);
 const doneSets=it=>it.sets.filter(s=>s.d);
-const metric=e=>e.kind==='w'?'w':'r';
-const unitOf=e=>e.kind==='t'?'秒':e.kind==='bw'?'回':'kg';
+const metric=e=>e.kind==='w'?'w':e.kind==='hiit'?'wv':'r';
+const unitOf=e=>e.kind==='t'?'秒':e.kind==='bw'?'回':e.kind==='hiit'?'km/h':'kg';
+const HK=['ws','wv','wi','rs','rv','ri']; // HIIT：ダッシュ秒・速度・傾斜／休み秒・速度・傾斜
+const blankSet=e=>e.kind==='hiit'?{ws:'',wv:'',wi:'',rs:'',rv:'',ri:'',d:false}:{w:'',r:'',d:false};
+const cp=x=>({...x,d:false});
+const isH=it=>exOf(it.ex).kind==='hiit';
+function hStats(it){let n=0,dash=0,tot=0,km=0,top=0;for(const x of doneSets(it)){const a=+x.ws||0,b=+x.rs||0;n++;dash+=a;tot+=a+b;km+=(a*(+x.wv||0)+b*(+x.rv||0))/3600;top=Math.max(top,+x.wv||0)}return{n,dash,tot,km,top}}
+const mmss=sec=>{sec=Math.round(sec);return sec>=60?`${Math.floor(sec/60)}分${sec%60?pad(sec%60)+'秒':''}`:`${sec}秒`};
+function hSum(sets){if(!sets.length)return'';const f=sets[0],same=sets.every(x=>x.ws==f.ws&&x.wv==f.wv&&x.wi==f.wi&&x.rs==f.rs);return`${setText({kind:'hiit'},f)}${restTxt(f)} ×${sets.length}本${same?'':'（本ごとに違う）'}`}
+function hiitIn(from,to){let n=0,sec=0;for(const w of db.workouts){if(w.date<from||w.date>to)continue;for(const it of w.items)if(isH(it)&&doneSets(it).length){n++;sec+=hStats(it).tot}}return{n,sec}}
+const restTxt=x=>+x.rs?` / 休み${x.rs}秒${+x.rv?`（歩き${fmt(x.rv)}km/h${+x.ri?` ${fmt(x.ri)}%`:''}）`:''}`:'';
+const hrText=it=>it&&(+it.hrMax||+it.hrAvg)?`心拍 ${+it.hrMax?'最高'+it.hrMax:''}${+it.hrMax&&+it.hrAvg?' / ':''}${+it.hrAvg?'平均'+it.hrAvg:''}`:'';
 function volOf(it){return exOf(it.ex).kind!=='w'?0:doneSets(it).reduce((a,s)=>a+(+s.w||0)*(+s.r||0),0)}
 function wStats(w){let ex=0,sets=0,vol=0;for(const it of w.items){const n=doneSets(it).length;if(n){ex++;sets+=n;vol+=volOf(it)}}return{ex,sets,vol}}
 function partsOf(w){return[...new Set(w.items.filter(it=>doneSets(it).length).map(it=>exOf(it.ex).part).filter(Boolean))]}
-function setText(e,s){if(e.kind==='t')return`${s.r}秒`;if(e.kind==='bw')return+s.w?`+${fmt(s.w)}kg×${s.r}`:`${s.r}回`;return`${fmt(+s.w||0)}×${s.r}`}
-function prevOf(exId,w){for(const x of sortedW()){if(x===w||x.start>=w.start)continue;const it=x.items.find(i=>i.ex===exId&&doneSets(i).length);if(it)return{date:x.date,sets:doneSets(it)}}return null}
+function setText(e,s){if(e.kind==='hiit')return`${s.ws||0}秒 ${fmt(+s.wv||0)}km/h${+s.wi?` ${fmt(s.wi)}%`:''}`;if(e.kind==='t')return`${s.r}秒`;if(e.kind==='bw')return+s.w?`+${fmt(s.w)}kg×${s.r}`:`${s.r}回`;return`${fmt(+s.w||0)}×${s.r}`}
+function prevOf(exId,w){for(const x of sortedW()){if(x===w||x.start>=w.start)continue;const it=x.items.find(i=>i.ex===exId&&doneSets(i).length);if(it)return{date:x.date,sets:doneSets(it),it}}return null}
 function bestOf(exId,pred){const e=exOf(exId),k=metric(e);let b=0;for(const w of db.workouts){if(!pred(w))continue;for(const it of w.items)if(it.ex===exId)for(const s of it.sets)if(s.d&&+s[k]>b)b=+s[k]}return b}
 function partSets(from,to){const r={};PARTS.forEach(p=>r[p]=0);for(const w of db.workouts){if(w.date<from||w.date>to)continue;for(const it of w.items){const p=exOf(it.ex).part;if(p in r)r[p]+=doneSets(it).length}}return r}
 
@@ -223,10 +249,11 @@ const KN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':
 function kanjiNum(s){let n=0,c=0;for(const ch of s){if(ch==='十'){n+=(c||1)*10;c=0}else c=KN[ch]}return n+c}
 const SAME=/同じ|おなじ|もう\s*(1|一|ひと)\s*(セット|回|かい)|もういっかい|もう一丁|もういっちょ/g;
 const OKW=/^(ok|okay|オーケー|オッケー|おっけー|おけ|完了|かんりょう|はい|よし|done|できた|クリア|終わり|おわり)$/i;
+function normT(raw){return String(raw).replace(/[０-９．％]/g,c=>c==='％'?'%':String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[，,]/g,'.')
+    .replace(/[〇零一二三四五六七八九十]+(?=\s*(回|かい|セット|せっと|キロ|きろ|秒|分|レップ|本|ラウンド|パーセント))/g,kanjiNum)
+    .replace(/(\d)\s*(点|てん)\s*(\d)/g,'$1.$3').trim()}
 function parseV(raw){
-  let t=String(raw).replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[，,]/g,'.')
-    .replace(/[〇零一二三四五六七八九十]+(?=\s*(回|かい|セット|せっと|キロ|きろ|秒|分|レップ))/g,kanjiNum)
-    .replace(/(\d)\s*(点|てん)\s*(\d)/g,'$1.$3').trim();
+  let t=normT(raw);
   if(!t)return null;
   const o={w:null,r:null,n:1,same:false,ok:false,bw:false,ex:null,unknown:''};
   if(new RegExp(SAME.source).test(t)){o.same=true;t=t.replace(SAME,' ')}
@@ -265,6 +292,69 @@ function matchEx(r){
   }
   return best;
 }
+// HIIT：「ダッシュ30秒 14キロ 傾斜2 休み60秒 8本 心拍172 平均148」
+const HKW=/ダッシュ|だっしゅ|休み|やすみ|休憩|きゅうけい|レスト|傾斜|けいしゃ|勾配|こうばい|心拍|しんぱく|\d\s*本|hiit|ヒート|ヒット|インターバル|km\/h|時速/i;
+function parseH(t){
+  const o={ws:null,wv:null,wi:null,rs:null,rv:null,ri:null,n:null,hrMax:null,hrAvg:null,ok:false,same:false};
+  t=t.replace(/(最高|最大)\s*(心拍数?)?\s*(\d{2,3})/g,(m,a,b,c)=>{o.hrMax=+c;return' '})
+     .replace(/平均\s*(心拍数?)?\s*(\d{2,3})/g,(m,a,c)=>{o.hrAvg=+c;return' '})
+     .replace(/(心拍数?|しんぱく)\s*(\d{2,3})(?:\s*(?:[\/／、]|と)?\s*(\d{2,3}))?/g,(m,a,b,c)=>{o.hrMax=+b;if(c)o.hrAvg=+c;return' '})
+     .replace(/(\d+)\s*(本|ほん|ラウンド|セット|回)/g,(m,a)=>{o.n=Math.min(30,+a);return' '});
+  if(new RegExp(SAME.source).test(t)){o.same=true;t=t.replace(SAME,' ')}
+  const m=t.match(/休み|やすみ|休憩|きゅうけい|レスト/);
+  const a=m?t.slice(0,m.index):t,b=m?t.slice(m.index+m[0].length):'';
+  const part=(x,pre)=>{
+    x=x.replace(/(傾斜|けいしゃ|勾配|こうばい|インクライン)\s*(\d+(?:\.\d+)?)\s*(%|パーセント|度)?/g,(q,_,v)=>{o[pre+'i']=+v;return' '})
+       .replace(/(\d+(?:\.\d+)?)\s*(%|パーセント)/g,(q,v)=>{o[pre+'i']=+v;return' '})
+       .replace(/時速\s*(\d+(?:\.\d+)?)\s*(キロ|km)?/g,(q,v)=>{o[pre+'v']=+v;return' '})
+       .replace(/(\d+(?:\.\d+)?)\s*(キロ|きろ|km\/h|km)/gi,(q,v)=>{o[pre+'v']=+v;return' '})
+       .replace(/(\d+)\s*分\s*(\d+)\s*(秒|びょう)?/g,(q,u,v)=>{o[pre+'s']=+u*60+ +v;return' '})
+       .replace(/(\d+)\s*(秒|びょう)/g,(q,v)=>{o[pre+'s']=+v;return' '})
+       .replace(/(\d+)\s*分/g,(q,v)=>{o[pre+'s']=+v*60;return' '});
+    // 単位のない数字は、秒→速度→傾斜の順に空いているところへ
+    for(const v of (x.match(/\d+(?:\.\d+)?/g)||[]).map(Number))for(const k of ['s','v','i'])if(o[pre+k]==null){o[pre+k]=v;break}
+    return x.replace(/\d+(?:\.\d+)?/g,' ');
+  };
+  const rest=(part(a,'w')+part(b,'r')).replace(/[\s、。.!！?？・]/g,'')
+    .replace(/ダッシュ|だっしゅ|走り|はしり|ラン|hiit|ヒート|ヒット|インターバル|トレッドミル|歩き|あるき|ウォーキング|でした|です|やりました|ました|ずつ|[でをはとのも]/gi,'');
+  // 「HIIT」「ダッシュ」だけ、または「OK」なら、次の1本を入っている値のまま完了
+  if(OKW.test(rest)||(rest===''&&!HK.some(k=>o[k]!=null)&&o.n==null&&o.hrMax==null&&o.hrAvg==null&&!o.same))o.ok=true;
+  return o;
+}
+function planH(o,w){
+  const any=HK.some(k=>o[k]!=null),hrOnly=!any&&!o.ok&&!o.same&&o.n==null;
+  if(hrOnly&&o.hrMax==null&&o.hrAvg==null)return{err:'聞き取れませんでした。「ダッシュ30秒 14キロ 休み60秒 8本」のように話してください'};
+  const ci=curItem(w),e=exOf('hiit');
+  let idx=ci>=0&&isH(w.items[ci])&&(hrOnly||w.items[ci].sets.some(x=>!x.d)||true)?ci:w.items.findIndex(i=>isH(i)&&i.sets.some(x=>!x.d));
+  if(idx<0)idx=w.items.findIndex(isH);
+  let base;if(idx>=0)base=w.items[idx].sets.map(x=>({...x}));else{const pv=prevOf('hiit',w);base=pv?pv.sets.map(cp):[blankSet(e)]}
+  const tg=[];
+  if(!hrOnly){
+    const lastDone=[...base].reverse().find(x=>x.d);
+    if(o.same&&!lastDone)return{err:'「同じ」にする前の1本がまだありません'};
+    let from=0;
+    for(let k=0;k<(o.n??1);k++){
+      let j=base.findIndex((x,i)=>i>=from&&!x.d);const src=j>=0?base[j]:(base.at(-1)||blankSet(e));
+      if(j<0){base.push(cp(src));j=base.length-1}from=j+1;
+      const v={...(o.same?lastDone:src)};for(const kk of HK)if(o[kk]!=null)v[kk]=o[kk];
+      if(!(+v.ws>0))return{err:'ダッシュの秒数がわかりません（例：「ダッシュ30秒」）'};
+      if(!(+v.wv>0))return{err:'ダッシュの速度がわかりません（例：「14キロ」）'};
+      tg.push({j,v});
+    }
+  }
+  const nos=tg.map(x=>x.j+1);
+  let label=tg.length?`HIIT ${nos.length>1?`${nos[0]}〜${nos.at(-1)}本目`:`${nos[0]}本目`}：${setText(e,tg[0].v)}${restTxt(tg[0].v)}`:'HIIT';
+  const hr=[o.hrMax!=null?`最高${o.hrMax}`:'',o.hrAvg!=null?`平均${o.hrAvg}`:''].filter(Boolean).join(' ');
+  if(hr)label+=`　心拍 ${hr}`;
+  if(idx<0)label+='（種目を追加）';
+  return{h:true,idx,exId:'hiit',base:idx<0?base:null,tg,hr:{hrMax:o.hrMax,hrAvg:o.hrAvg},label};
+}
+function planAny(raw,w){
+  const t=normT(raw);if(!t)return null;
+  const ci=curItem(w),onH=ci>=0&&isH(w.items[ci]),o=parseV(raw);
+  if(HKW.test(t)||(o&&o.ex&&o.ex.kind==='hiit')||(onH&&!(o&&o.ex)))return planH(parseH(t),w);
+  return planV(o,w);
+}
 function curItem(w){if(!w.items.length)return-1;if(st.lastItem!=null&&w.items[st.lastItem])return st.lastItem;const i=w.items.findIndex(it=>it.sets.some(s=>!s.d));return i>=0?i:w.items.length-1}
 // 何をどう記録するかを決める（まだ書き込まない）
 function planV(o,w){
@@ -275,7 +365,7 @@ function planV(o,w){
   if(o.ex){idx=w.items.findIndex(i=>i.ex===o.ex.id&&i.sets.some(s=>!s.d));if(idx<0)idx=w.items.findIndex(i=>i.ex===o.ex.id)}
   else{idx=curItem(w);if(idx<0)return{err:'先に種目を追加するか、種目名も話してください（例：ベンチ 80キロ 8回）'}}
   const exId=idx>=0?w.items[idx].ex:o.ex.id,e=exOf(exId);
-  let base;if(idx>=0)base=w.items[idx].sets.map(s=>({...s}));else{const p=prevOf(exId,w);base=p?p.sets.map(s=>({w:s.w,r:s.r,d:false})):[{w:'',r:'',d:false}]}
+  let base;if(idx>=0)base=w.items[idx].sets.map(s=>({...s}));else{const p=prevOf(exId,w);base=p?p.sets.map(cp):[blankSet(e)]}
   const lastDone=[...base].reverse().find(s=>s.d);
   if(o.same&&!lastDone)return{err:'「同じ」にする前のセットがまだありません'};
   const tg=[];let from=0;
@@ -297,10 +387,11 @@ function planV(o,w){
 }
 function applyV(p,w){
   let idx=p.idx;
-  if(idx<0){w.items.push({ex:p.exId,sets:p.base.map(s=>({w:s.w,r:s.r,d:false}))});idx=w.items.length-1}
-  const it=w.items[idx];let pr='';
-  for(const x of p.tg){while(it.sets.length<=x.j){const l=it.sets.at(-1)||{w:'',r:''};it.sets.push({w:l.w,r:l.r,d:false})}
-    const s=it.sets[x.j];s.w=x.w;s.r=x.r;pr=prMsg(w,it,s)||pr;s.d=true}
+  if(idx<0){w.items.push({ex:p.exId,sets:p.base.map(cp)});idx=w.items.length-1}
+  const it=w.items[idx],e=exOf(it.ex);let pr='';
+  for(const x of p.tg){while(it.sets.length<=x.j)it.sets.push(it.sets.length?cp(it.sets.at(-1)):blankSet(e));
+    const s=it.sets[x.j];if(p.h)Object.assign(s,x.v);else{s.w=x.w;s.r=x.r}s.d=false;pr=prMsg(w,it,s)||pr;s.d=true}
+  if(p.hr){if(p.hr.hrMax!=null)it.hrMax=p.hr.hrMax;if(p.hr.hrAvg!=null)it.hrAvg=p.hr.hrAvg}
   st.lastItem=idx;save();render();
   const el=$('#it'+idx);el&&el.scrollIntoView({behavior:'smooth',block:'center'});
   return pr||`✓ ${p.label.replace('（種目を追加）','')}`;
@@ -308,8 +399,8 @@ function applyV(p,w){
 let vPlan=null;
 const vbar=$('#vbar'),vin=$('#vin'),vprev=$('#vprev'),vok=$('#vok');
 function vUpdate(){
-  const w=active();vPlan=w?planV(parseV(vin.value),w):null;
-  if(!vPlan){vprev.hidden=document.activeElement!==vin;vprev.innerHTML='<span class="mut">キーボードのマイク🎙を押して話してください<br>例：「8回」「82.5キロ 6回」「OK」「同じ」「スクワット 100キロ 5回」</span>';vok.disabled=true;return}
+  const w=active();vPlan=w?planAny(vin.value,w):null;
+  if(!vPlan){vprev.hidden=document.activeElement!==vin;vprev.innerHTML='<span class="mut">キーボードのマイク🎙を押して話してください<br>例：「8回」「82.5キロ 6回」「OK」「同じ」「スクワット 100キロ 5回」<br>HIIT：「ダッシュ30秒 14キロ 休み60秒 8本」「心拍 172 平均 148」</span>';vok.disabled=true;return}
   vprev.hidden=false;
   if(vPlan.err){vprev.innerHTML=`<span class="danger">${esc(vPlan.err)}</span>`;vok.disabled=true}
   else{vprev.textContent=vPlan.label;vok.disabled=false}
@@ -357,11 +448,27 @@ function editor(w){
   if(!w.items.length)return`<div class="empty">「＋ 種目を追加」から始めましょう</div>`;
   return w.items.map((it,i)=>{
     const e=exOf(it.ex),p=prevOf(it.ex,w);
+    if(e.kind==='hiit')return hCard(it,i,p);
     return`<section class="card ex" id="it${i}"><div class="exh"><div class="exn">${esc(e.name)}<span class="tag">${e.part}</span></div><button class="icon" data-act="rmItem" data-i="${i}" aria-label="種目を外す">✕</button></div>
     <div class="prev">${p?`前回 ${md(p.date)}：${p.sets.map(s=>setText(e,s)).join(' · ')}`:'はじめての記録'}</div>
     ${it.sets.map((s,j)=>row(e,s,i,j)).join('')}
     <div class="exf"><button data-act="delSet" data-i="${i}">− セット</button><button data-act="addSet" data-i="${i}">＋ セット</button></div>
     <input class="exnote" data-i="${i}" data-note="1" placeholder="メモ（シート位置など）" value="${esc(it.note||'')}"></section>`}).join('');
+}
+function hCard(it,i,p){
+  const hrIn=(k,ph)=>`<input class="num hrin" inputmode="numeric" data-i="${i}" data-hr="${k}" value="${it[k]??''}" placeholder="${ph}">`;
+  return`<section class="card ex" id="it${i}"><div class="exh"><div class="exn">HIIT<span class="tag">トレッドミル</span></div><button class="icon" data-act="rmItem" data-i="${i}" aria-label="HIITを外す">✕</button></div>
+  <div class="prev">${p?`前回 ${md(p.date)}：${hSum(p.sets)}${hrText(p.it)?`・${hrText(p.it)}`:''}`:'はじめての記録'}</div>
+  <div class="hrow hh"><span></span><span>ダッシュ秒</span><span>km/h</span><span>傾斜%</span><span></span></div>
+  ${it.sets.map((s,j)=>hrow(s,i,j)).join('')}
+  <div class="exf"><button data-act="delSet" data-i="${i}">− 1本</button><button data-act="addSet" data-i="${i}">＋ 1本</button></div>
+  <div class="hrbox"><span>心拍</span><label>最高${hrIn('hrMax','—')}</label><label>平均${hrIn('hrAvg','—')}</label><span class="u">bpm</span></div>
+  <input class="exnote" data-i="${i}" data-note="1" placeholder="メモ" value="${esc(it.note||'')}"></section>`;
+}
+function hrow(s,i,j){
+  const f=(k,ph,c='')=>`<input class="num${c}" inputmode="decimal" data-i="${i}" data-j="${j}" data-f="${k}" value="${s[k]??''}" placeholder="${ph}">`;
+  return`<div class="hrow${s.d?' done':''}"><span class="sn">${j+1}</span>${f('ws','秒')}${f('wv','km/h')}${f('wi','%')}<button class="chk" style="grid-row:1/3;grid-column:5" data-act="done" data-i="${i}" data-j="${j}" aria-label="${j+1}本目を完了">✓</button>
+  <span class="sn rl">休</span>${f('rs','休み秒',' rs')}${f('rv','歩く時',' rs')}${f('ri','%',' rs')}</div>`;
 }
 function row(e,s,i,j){
   const wIn=e.kind==='t'?'<span></span><span></span>':`<input class="num" inputmode="decimal" enterkeyhint="next" data-i="${i}" data-j="${j}" data-f="w" value="${s.w??''}" placeholder="${e.kind==='bw'?'自重':'kg'}"><span class="u">${e.kind==='bw'?'+kg':'kg'}</span>`;
@@ -370,13 +477,16 @@ function row(e,s,i,j){
 function wRow(w){const s=wStats(w);return`<button class="wl" data-act="open" data-id="${w.id}"><div class="t"><span>${mdw(w.date)}</span><span>${partsOf(w).join('・')}</span></div><div class="s">${s.ex}種目 · ${s.sets}セット${s.vol?` · ${fmt(s.vol)}kg`:''}${w.end?` · ${Math.round((w.end-w.start)/60000)}分`:''}</div></button>`}
 
 function partBars(){
-  const t=today(),wk=db.pbMode!=='month',wt=+db.target||10;let cur,last,tg,lw;
-  if(wk){const ws=weekStart(t);cur=partSets(ws,addDays(ws,6));last=partSets(addDays(ws,-7),addDays(ws,-1));tg=wt;lw='先週'}
+  const t=today(),wk=db.pbMode!=='month',wt=+db.target||10;let a,b,la,lb,tg,lw;
+  if(wk){a=weekStart(t);b=addDays(a,6);la=addDays(a,-7);lb=addDays(a,-1);tg=wt;lw='先週'}
   else{const d=pYmd(t),Y=d.getFullYear(),M=d.getMonth(),n=new Date(Y,M+1,0).getDate(),pre=`${Y}-${pad(M+1)}-`;
     const pd=new Date(Y,M,0),ppre=`${pd.getFullYear()}-${pad(pd.getMonth()+1)}-`;
-    cur=partSets(pre+'01',pre+pad(n));last=partSets(ppre+'01',ppre+pad(pd.getDate()));tg=Math.round(wt*n/7);lw='先月'}
-  const mx=Math.max(tg*1.25,...Object.values(cur));
-  return PARTS.map(p=>{const v=cur[p],ok=v>=tg;return`<div class="pb"><span class="pl">${p}</span><div class="track"><div class="fill${ok?' ok':''}" style="width:${v/mx*100}%"></div><div class="goal" style="left:${tg/mx*100}%"></div></div><span class="pv">${ok?'✓ ':''}${v}<small>/${tg}</small><span class="lw">${lw} ${last[p]}</span></span></div>`}).join('')+`<div class="small mut">縦線は目標（設定で変更できます${wk?'':`。月は週の目標×日数÷7`}）。メインで使う部位だけ数えています。</div>`;
+    a=pre+'01';b=pre+pad(n);la=ppre+'01';lb=ppre+pad(pd.getDate());tg=Math.round(wt*n/7);lw='先月'}
+  const cur=partSets(a,b),last=partSets(la,lb),mx=Math.max(tg*1.25,...Object.values(cur));
+  const hasH=db.workouts.some(w=>w.items.some(isH)),hc=hiitIn(a,b),hl=hiitIn(la,lb);
+  return PARTS.map(p=>{const v=cur[p],ok=v>=tg;return`<div class="pb"><span class="pl">${p}</span><div class="track"><div class="fill${ok?' ok':''}" style="width:${v/mx*100}%"></div><div class="goal" style="left:${tg/mx*100}%"></div></div><span class="pv">${ok?'✓ ':''}${v}<small>/${tg}</small><span class="lw">${lw} ${last[p]}</span></span></div>`}).join('')
+   +(hasH?`<div class="hl"><span class="pl">HIIT</span><span>${hc.n}回 · ${Math.round(hc.sec/60)}分</span><span class="lw">${lw} ${hl.n}回 · ${Math.round(hl.sec/60)}分</span></div>`:'')
+   +`<div class="small mut">縦線は目標（設定で変更できます${wk?'':`。月は週の目標×日数÷7`}）。メインで使う部位だけ数えています。</div>`;
 }
 function partCard(extra=''){const wk=db.pbMode!=='month';
   return`<div class="card"${extra}><div class="pbh"><h2>${wk?'今週':'今月'}の部位別セット数</h2><div class="seg"><button class="${wk?'on':''}" data-act="pbMode" data-m="week">週</button><button class="${wk?'':'on'}" data-act="pbMode" data-m="month">月</button></div></div>${partBars()}</div>`}
@@ -409,7 +519,7 @@ function sessionsOf(exId){
   for(const w of db.workouts.slice().sort((a,b)=>a.start-b.start)){
     const its=w.items.filter(i=>i.ex===exId);const ss=its.flatMap(doneSets);if(!ss.length)continue;
     let top=ss[0];for(const s of ss)if(+s[k]>+top[k]||(+s[k]===+top[k]&&+s.r>+top.r))top=s;
-    out.push({date:w.date,top,vol:its.reduce((a,i)=>a+volOf(i),0),best:Math.max(...ss.map(s=>+s[k]||0))});
+    out.push({date:w.date,top,its,vol:its.reduce((a,i)=>a+volOf(i),0),best:Math.max(...ss.map(s=>+s[k]||0))});
   }
   return out;
 }
@@ -424,19 +534,29 @@ function vStats(){
   if(!used.length)return h+`<div class="empty">トレーニングを記録すると、種目ごとのグラフが出ます</div>`;
   if(!used.includes(st.anaEx))st.anaEx=used[0];
   const e=exOf(st.anaEx),ss=sessionsOf(st.anaEx),k=metric(e),u=unitOf(e);
-  const opts=PARTS.concat(['']).map(p=>{const xs=used.filter(id=>exOf(id).part===p);return xs.length?`<optgroup label="${p||'その他'}">${xs.map(id=>`<option value="${id}"${id===st.anaEx?' selected':''}>${esc(exOf(id).name)}</option>`).join('')}</optgroup>`:''}).join('');
+  const opts=ALLP.concat(['']).map(p=>{const xs=used.filter(id=>exOf(id).part===p);return xs.length?`<optgroup label="${p||'その他'}">${xs.map(id=>`<option value="${id}"${id===st.anaEx?' selected':''}>${esc(exOf(id).name)}</option>`).join('')}</optgroup>`:''}).join('');
   let bestS=null,bestD='';for(const x of ss)for(const s of [x.top])if(!bestS||+s[k]>+bestS[k]||(+s[k]===+bestS[k]&&+s.r>+bestS.r)){bestS=s;bestD=x.date}
   let e1=0,e1d='';if(e.kind==='w')for(const x of db.workouts)for(const it of x.items)if(it.ex===e.id)for(const s of doneSets(it)){const v=(+s.w||0)*(1+(+s.r||0)/30);if(+s.r<=12&&v>e1){e1=v;e1d=x.date}}
   const mv=ss.reduce((a,x)=>x.vol>a.vol?x:a,{vol:0});
-  h+=`<div class="card"><h2>種目ごとの記録</h2><select class="sel" id="anaSel">${opts}</select>
-   <div class="kv"><span>自己ベスト</span><span>${setText(e,bestS)} <small class="mut">${md(bestD)}</small></span></div>
+  const card1=x=>`<div class="card"><h2>種目ごとの記録</h2><select class="sel" id="anaSel">${opts}</select>${x}<div class="kv"><span>記録した回数</span><span>${ss.length}回</span></div></div>`;
+  if(e.kind==='hiit'){
+    const hs=ss.map(x=>{const a=x.its.map(hStats);return{date:x.date,n:a.reduce((q,y)=>q+y.n,0),dash:a.reduce((q,y)=>q+y.dash,0),km:a.reduce((q,y)=>q+y.km,0),top:Math.max(...a.map(y=>y.top)),hrMax:Math.max(0,...x.its.map(i=>+i.hrMax||0)),hrAvg:x.its.map(i=>+i.hrAvg||0).find(v=>v)||0,top1:x.top}});
+    const mxN=hs.reduce((q,y)=>y.n>q.n?y:q,{n:0}),mxH=hs.reduce((q,y)=>y.hrMax>q.hrMax?y:q,{hrMax:0}),hrs=hs.filter(y=>y.hrMax);
+    h+=card1(`<div class="kv"><span>最高速度</span><span>${setText(e,bestS)} <small class="mut">${md(bestD)}</small></span></div>
+     <div class="kv"><span>いちばん多い本数</span><span>${mxN.n}本 <small class="mut">${mxN.date?md(mxN.date):''}</small></span></div>
+     <div class="kv"><span>最高心拍</span><span>${mxH.hrMax?mxH.hrMax+' bpm':'—'} <small class="mut">${mxH.date?md(mxH.date):''}</small></span></div>`)
+     +`<div class="card"><h2>最高速度（km/h）の推移</h2>${lineChart(hs.slice(-20).map(y=>({l:md(y.date),v:y.top,tip:`${md(y.date)}：${setText(e,y.top1)} · ${y.n}本 · 約${fmt(y.km)}km`})))}</div>
+     <div class="card"><h2>本数の推移</h2>${barChart(hs.slice(-12).map(y=>({l:md(y.date),v:y.n,tip:`${md(y.date)}：${y.n}本（ダッシュ ${mmss(y.dash)}）`})),'本',true)}</div>
+     <div class="card"><h2>最高心拍（bpm）の推移</h2>${hrs.length?lineChart(hrs.slice(-20).map(y=>({l:md(y.date),v:y.hrMax,tip:`${md(y.date)}：最高${y.hrMax}${y.hrAvg?` / 平均${y.hrAvg}`:''} bpm`}))):'<p class="mut small">心拍を入れると、ここにグラフが出ます</p>'}</div>`;
+  }else{
+  h+=card1(`<div class="kv"><span>自己ベスト</span><span>${setText(e,bestS)} <small class="mut">${md(bestD)}</small></span></div>
    ${e.kind==='w'?`<div class="kv"><span>推定1RM（12回以下のセットから）</span><span>${e1?fmt(e1)+'kg':'—'} <small class="mut">${e1d?md(e1d):''}</small></span></div>
-   <div class="kv"><span>1回の最大ボリューム</span><span>${fmt(mv.vol)}kg <small class="mut">${mv.date?md(mv.date):''}</small></span></div>`:''}
-   <div class="kv"><span>記録した回数</span><span>${ss.length}回</span></div></div>
-  <div class="card"><h2>${e.kind==='w'?'最高重量（kg）':e.kind==='t'?'最長時間（秒）':'最高回数'}の推移</h2>${lineChart(ss.slice(-20).map(x=>({l:md(x.date),v:x.best,tip:`${md(x.date)}：${setText(e,x.top)}`})),u)}</div>`;
+   <div class="kv"><span>1回の最大ボリューム</span><span>${fmt(mv.vol)}kg <small class="mut">${mv.date?md(mv.date):''}</small></span></div>`:''}`)
+  +`<div class="card"><h2>${e.kind==='w'?'最高重量（kg）':e.kind==='t'?'最長時間（秒）':'最高回数'}の推移</h2>${lineChart(ss.slice(-20).map(x=>({l:md(x.date),v:x.best,tip:`${md(x.date)}：${setText(e,x.top)}`})),u)}</div>`;
   if(e.kind==='w')h+=`<div class="card"><h2>ボリューム（kg）の推移</h2>${barChart(ss.slice(-12).map(x=>({l:md(x.date),v:x.vol,tip:`${md(x.date)}：${fmt(x.vol)}kg`})),'kg')}</div>`;
+  }
   // 自己ベスト一覧
-  const prs=used.map(id=>{const ee=exOf(id),s=sessionsOf(id);let b=null,bd='';for(const x of s)if(!b||+x.top[metric(ee)]>+b[metric(ee)]){b=x.top;bd=x.date}return{ee,b,bd}}).sort((a,b)=>PARTS.indexOf(a.ee.part)-PARTS.indexOf(b.ee.part));
+  const prs=used.map(id=>{const ee=exOf(id),s=sessionsOf(id);let b=null,bd='';for(const x of s)if(!b||+x.top[metric(ee)]>+b[metric(ee)]){b=x.top;bd=x.date}return{ee,b,bd}}).sort((a,b)=>(ALLP.indexOf(a.ee.part)+99)%99-(ALLP.indexOf(b.ee.part)+99)%99);
   h+=`<div class="card"><h2>自己ベスト一覧</h2>${prs.map(x=>`<div class="kv"><span>${esc(x.ee.name)}<span class="tag">${x.ee.part}</span></span><span>${setText(x.ee,x.b)} <small class="mut">${md(x.bd)}</small></span></div>`).join('')}</div>`;
   return h;
 }
@@ -477,7 +597,7 @@ function vSettings(){
    <button class="btn ghost" data-act="newEx">＋ 種目を作る</button></div>
   <div class="card"><h2>データ</h2><p class="small mut" style="margin-top:0">記録はこのiPhoneの中だけに保存されています（${n}回分）。機種変更やもしものために、ときどき書き出してファイルに保存してください。${db.lastExport?`<br>最後の書き出し：${mdw(ymd(new Date(db.lastExport)))}`:''}</p>
    <button class="btn ghost" data-act="export">記録を書き出す</button><button class="btn ghost" data-act="import">ファイルから読み込む</button></div>
-  <p class="small mut" style="text-align:center">Rep Log v4</p>`;
+  <p class="small mut" style="text-align:center">Rep Log v5</p>`;
 }
 
 // ---------- シート ----------
@@ -486,19 +606,19 @@ function closeSheet(){$('#sheetBg')?.remove();$('#sheet')?.remove();document.bod
 function recentEx(){const r=[];for(const w of sortedW())for(const it of w.items)if(!r.includes(it.ex))r.push(it.ex);return r}
 function plist(){
   const w=curW(),inW=new Set(w?w.items.map(i=>i.ex):[]),q=nrm(st.pq);
-  const item=e=>{const p=w&&prevOf(e.id,w);return`<button class="pi${inW.has(e.id)?' in':''}" data-act="addEx" data-id="${e.id}"><span>${esc(e.name)}${st.pp?'':`<span class="tag">${e.part}</span>`}</span><small>${inW.has(e.id)?'追加済み':p?setText(e,p.sets[0]):''}</small></button>`};
+  const item=e=>{const p=w&&prevOf(e.id,w);return`<button class="pi${inW.has(e.id)?' in':''}" data-act="addEx" data-id="${e.id}"><span>${esc(e.name)}${st.pp?'':`<span class="tag">${e.part}</span>`}</span><small>${inW.has(e.id)?'追加済み':p?(e.kind==='hiit'?`${p.sets.length}本`:setText(e,p.sets[0])):''}</small></button>`};
   let xs=allEx();
   if(q)xs=xs.filter(e=>nrm(e.name).includes(q)||nrm(e.alias||'').includes(q));
   if(st.pp)xs=xs.filter(e=>e.part===st.pp);
   if(q||st.pp)return xs.length?xs.map(item).join(''):`<p class="mut small">見つかりません。下のボタンで作れます</p>`;
   const rec=recentEx().slice(0,8).map(exOf).filter(e=>e.part);
-  return(rec.length?`<div class="grp">最近</div>`+rec.map(item).join(''):'')+PARTS.map(p=>`<div class="grp">${p}</div>`+xs.filter(e=>e.part===p).map(item).join('')).join('');
+  return(rec.length?`<div class="grp">最近</div>`+rec.map(item).join(''):'')+ALLP.map(p=>`<div class="grp">${p}</div>`+xs.filter(e=>e.part===p).map(item).join('')).join('');
 }
 function openPicker(){st.pq='';st.pp='';openSheet(`<div class="sh-h"><b>種目を追加</b><button class="icon" data-act="closeSheet">✕</button></div>
   <input id="pq" class="search" type="search" placeholder="検索（ひらがなでもOK）" autocomplete="off">
   <div class="chips" id="pchips">${chips()}</div><div id="plist">${plist()}</div>
   <button class="btn ghost" data-act="newEx" data-from="pick">＋ 自作の種目を作る</button>`)}
-const chips=()=>['',...PARTS].map(p=>`<button class="chip${st.pp===p?' on':''}" data-act="pp" data-p="${p}">${p||'すべて'}</button>`).join('');
+const chips=()=>['',...ALLP].map(p=>`<button class="chip${st.pp===p?' on':''}" data-act="pp" data-p="${p}">${p||'すべて'}</button>`).join('');
 function openNewEx(fromPick,editId){
   const e=editId?db.custom.find(x=>x.id===editId):null;
   const part=e?e.part:PARTS[0],kind=e?e.kind:'w';
@@ -518,8 +638,9 @@ function showSummary(w){
   openSheet(`<div style="text-align:center;font-size:24px;font-weight:800;margin:6px 0 4px">おつかれさま！</div>
    <div class="mut small" style="text-align:center;margin-bottom:14px">${mdw(w.date)} ${hm(w.start)}〜${hm(w.end)} · ${min}分</div>
    <div class="tiles"><div><b>${s.ex}</b><span>種目</span></div><div><b>${s.sets}</b><span>セット</span></div><div><b>${fmt(s.vol)}</b><span>kg ボリューム</span></div></div>
+   ${w.items.filter(isH).map(it=>{const h=hStats(it);return`<div class="hsum">🏃 HIIT ${h.n}本 · ダッシュ ${mmss(h.dash)} · 約${fmt(Math.round(h.km*100)/100)}km${hrText(it)?` · ${hrText(it)}`:''}</div>`}).join('')}
    ${prs.length?`<ul class="prs">${prs.map(p=>`<li>${p}</li>`).join('')}</ul>`:''}
-   <p class="small mut" style="text-align:center">${partsOf(w).map(p=>`${p} ${ps[p]}セット`).join(' · ')}</p>
+   <p class="small mut" style="text-align:center">${partsOf(w).filter(p=>p in ps).map(p=>`${p} ${ps[p]}セット`).join(' · ')}</p>
    <button class="btn" data-act="closeSheet">閉じる</button>`);
 }
 
@@ -531,17 +652,18 @@ const A={
   closeSheet(){closeSheet()},
   pp(b){st.pp=b.dataset.p;$('#pchips').innerHTML=chips();$('#plist').innerHTML=plist()},
   addEx(b){const w=curW();if(!w)return;const id=b.dataset.id,p=prevOf(id,w);
-    w.items.push({ex:id,sets:p?p.sets.map(s=>({w:s.w,r:s.r,d:false})):[{w:'',r:'',d:false}]});st.lastItem=w.items.length-1;save();closeSheet();render();
+    w.items.push({ex:id,sets:p?p.sets.map(cp):[blankSet(exOf(id))]});st.lastItem=w.items.length-1;save();closeSheet();render();
     const el=$('#it'+(w.items.length-1));el&&el.scrollIntoView({behavior:'smooth',block:'center'})},
   rmItem(b,i){const w=curW(),it=w.items[i];if(doneSets(it).length&&!confirm(`${exOf(it.ex).name} を外しますか？完了したセットも消えます`))return;w.items.splice(i,1);st.lastItem=null;save();render()},
-  addSet(b,i){const it=curW().items[i],l=it.sets.at(-1)||{w:'',r:''};it.sets.push({w:l.w,r:l.r,d:false});save();render()},
+  addSet(b,i){const it=curW().items[i];it.sets.push(it.sets.length?cp(it.sets.at(-1)):blankSet(exOf(it.ex)));save();render()},
   delSet(b,i){const it=curW().items[i];if(it.sets.length<=1)return toast('最後の1セットは消せません（種目ごと外すときは ✕）');if(it.sets.at(-1).d&&!confirm('完了したセットを消しますか？'))return;it.sets.pop();save();render()},
   done(b,i,j){const w=curW(),it=w.items[i],s=it.sets[j],e=exOf(it.ex);
     if(s.d){s.d=false;save();render();return}
-    if(!(+s.r>0))return toast(e.kind==='t'?'秒数を入れてください':'回数を入れてください');
-    if(e.kind==='w'&&!(+s.w>0))return toast('重量を入れてください');
+    if(e.kind==='hiit'){if(!(+s.ws>0))return toast('ダッシュの秒数を入れてください');if(!(+s.wv>0))return toast('ダッシュの速度を入れてください')}
+    else{if(!(+s.r>0))return toast(e.kind==='t'?'秒数を入れてください':'回数を入れてください');
+      if(e.kind==='w'&&!(+s.w>0))return toast('重量を入れてください')}
     const pr=prMsg(w,it,s);
-    s.d=true;st.lastItem=i;const nx=it.sets[j+1];if(nx&&!nx.d&&nx.r===''&&nx.w===''){nx.w=s.w;nx.r=s.r}
+    s.d=true;st.lastItem=i;const nx=it.sets[j+1];if(nx&&!nx.d&&Object.keys(nx).every(k=>k==='d'||nx[k]===''||nx[k]==null))Object.assign(nx,cp(s));
     save();render();
     if(pr)toast(pr,3200);
   },
@@ -591,6 +713,7 @@ document.addEventListener('input',ev=>{
   if(t.id==='target'){const v=+t.value;if(v>0){db.target=v;save()}return}
   const w=curW();if(!w||!t.dataset.i)return;const it=w.items[+t.dataset.i];if(!it)return;
   if(t.dataset.note){it.note=t.value;save();return}
+  if(t.dataset.hr){const v=t.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim();it[t.dataset.hr]=v===''||isNaN(+v)?'':+v;save();return}
   if(!t.dataset.f)return;const s=it.sets[+t.dataset.j];
   const v=t.value.replace(/[，,]/g,'.').replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim();
   if(v===''){s[t.dataset.f]=''}else if(!isNaN(+v)){s[t.dataset.f]=+v}
