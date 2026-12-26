@@ -112,6 +112,11 @@ nav svg{width:24px;height:24px}
 .hero .d{font-size:15px;color:var(--mut)}
 .hint{background:var(--sf2);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:8px}
 .hint button{color:var(--acc);font-weight:800;flex:none}
+.pbh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pbh h2{margin:0}
+.seg{display:flex;background:var(--sf2);border-radius:10px;padding:3px}
+.seg button{min-width:48px;height:32px;border-radius:8px;font-size:14px;font-weight:700;color:var(--mut)}
+.seg button.on{background:var(--acc);color:#1a0d03}
 #vbar{position:fixed;left:0;right:0;z-index:7;background:rgba(26,28,33,.97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 12px}
 #vbar[hidden]{display:none}
 #vbar .vrow{display:flex;gap:8px;max-width:560px;margin:0 auto}
@@ -340,7 +345,7 @@ function vToday(){
       <button class="btn big" data-act="start">トレーニング開始</button>`;
     if(db.workouts.length>=5&&Math.min(...db.workouts.map(x=>x.start))<Date.now()-30*864e5&&Date.now()-(db.lastExport||0)>30*864e5)
       h+=`<div class="hint">記録のバックアップを30日以上とっていません<button data-act="export">書き出す</button></div>`;
-    h+=`<div class="card" style="margin-top:12px"><h2>今週の部位別セット数</h2>${partBars()}</div>`;
+    h+=partCard(' style="margin-top:12px"');
     if(recent.length)h+=`<div class="grp">最近の記録</div>`+recent.map(wRow).join('');
     return h;
   }
@@ -365,10 +370,17 @@ function row(e,s,i,j){
 function wRow(w){const s=wStats(w);return`<button class="wl" data-act="open" data-id="${w.id}"><div class="t"><span>${mdw(w.date)}</span><span>${partsOf(w).join('・')}</span></div><div class="s">${s.ex}種目 · ${s.sets}セット${s.vol?` · ${fmt(s.vol)}kg`:''}${w.end?` · ${Math.round((w.end-w.start)/60000)}分`:''}</div></button>`}
 
 function partBars(){
-  const t=today(),ws=weekStart(t),cur=partSets(ws,addDays(ws,6)),last=partSets(addDays(ws,-7),addDays(ws,-1));
-  const tg=+db.target||10,mx=Math.max(tg*1.25,...Object.values(cur));
-  return PARTS.map(p=>{const v=cur[p],ok=v>=tg;return`<div class="pb"><span class="pl">${p}</span><div class="track"><div class="fill${ok?' ok':''}" style="width:${v/mx*100}%"></div><div class="goal" style="left:${tg/mx*100}%"></div></div><span class="pv">${ok?'✓ ':''}${v}<small>/${tg}</small><span class="lw">先週 ${last[p]}</span></span></div>`}).join('')+`<div class="small mut">縦線は目標（設定で変更できます）。メインで使う部位だけ数えています。</div>`;
+  const t=today(),wk=db.pbMode!=='month',wt=+db.target||10;let cur,last,tg,lw;
+  if(wk){const ws=weekStart(t);cur=partSets(ws,addDays(ws,6));last=partSets(addDays(ws,-7),addDays(ws,-1));tg=wt;lw='先週'}
+  else{const d=pYmd(t),Y=d.getFullYear(),M=d.getMonth(),n=new Date(Y,M+1,0).getDate(),pre=`${Y}-${pad(M+1)}-`;
+    const pd=new Date(Y,M,0),ppre=`${pd.getFullYear()}-${pad(pd.getMonth()+1)}-`;
+    cur=partSets(pre+'01',pre+pad(n));last=partSets(ppre+'01',ppre+pad(pd.getDate()));tg=Math.round(wt*n/7);lw='先月'}
+  const mx=Math.max(tg*1.25,...Object.values(cur));
+  return PARTS.map(p=>{const v=cur[p],ok=v>=tg;return`<div class="pb"><span class="pl">${p}</span><div class="track"><div class="fill${ok?' ok':''}" style="width:${v/mx*100}%"></div><div class="goal" style="left:${tg/mx*100}%"></div></div><span class="pv">${ok?'✓ ':''}${v}<small>/${tg}</small><span class="lw">${lw} ${last[p]}</span></span></div>`}).join('')+`<div class="small mut">縦線は目標（設定で変更できます${wk?'':`。月は週の目標×日数÷7`}）。メインで使う部位だけ数えています。</div>`;
 }
+function partCard(extra=''){const wk=db.pbMode!=='month';
+  return`<div class="card"${extra}><div class="pbh"><h2>${wk?'今週':'今月'}の部位別セット数</h2><div class="seg"><button class="${wk?'on':''}" data-act="pbMode" data-m="week">週</button><button class="${wk?'':'on'}" data-act="pbMode" data-m="month">月</button></div></div>${partBars()}</div>`}
+
 
 // ----- 履歴 -----
 function vHistory(){
@@ -407,7 +419,7 @@ function vStats(){
   const wk=[];const t0=weekStart(today());
   for(let i=7;i>=0;i--){const a=addDays(t0,-7*i),b=addDays(a,6);wk.push({l:md(a),v:new Set(db.workouts.filter(w=>w.date>=a&&w.date<=b).map(w=>w.date)).size,tip:`${md(a)}〜${md(b)}：`})}
   wk.forEach(x=>x.tip+=`${x.v}日`);
-  let h=`<div class="card"><h2>今週の部位別セット数</h2>${partBars()}</div>
+  let h=`${partCard()}
   <div class="card"><h2>週ごとのトレーニング日数</h2>${barChart(wk,'日',true)}</div>`;
   if(!used.length)return h+`<div class="empty">トレーニングを記録すると、種目ごとのグラフが出ます</div>`;
   if(!used.includes(st.anaEx))st.anaEx=used[0];
@@ -465,7 +477,7 @@ function vSettings(){
    <button class="btn ghost" data-act="newEx">＋ 種目を作る</button></div>
   <div class="card"><h2>データ</h2><p class="small mut" style="margin-top:0">記録はこのiPhoneの中だけに保存されています（${n}回分）。機種変更やもしものために、ときどき書き出してファイルに保存してください。${db.lastExport?`<br>最後の書き出し：${mdw(ymd(new Date(db.lastExport)))}`:''}</p>
    <button class="btn ghost" data-act="export">記録を書き出す</button><button class="btn ghost" data-act="import">ファイルから読み込む</button></div>
-  <p class="small mut" style="text-align:center">Rep Log v3</p>`;
+  <p class="small mut" style="text-align:center">Rep Log v4</p>`;
 }
 
 // ---------- シート ----------
@@ -547,6 +559,7 @@ const A={
   cal(b){let[Y,M]=st.cal;M+=+b.dataset.d;if(M<0){M=11;Y--}if(M>11){M=0;Y++}st.cal=[Y,M];render()},
   newEx(b){openNewEx(b.dataset.from==='pick')},
   pick1(b){b.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b))},
+  pbMode(b){db.pbMode=b.dataset.m;save();render()},
   editEx(b){openNewEx(false,b.dataset.id)},
   saveEx(b){const name=$('#nxName').value.trim().replace(/\s+/g,' ');if(!name)return toast('名前を入れてください');
     const eid=b.dataset.id,part=$('#nxPart .on').dataset.v,kind=$('#nxKind .on').dataset.v,alias=$('#nxAlias').value.trim();
